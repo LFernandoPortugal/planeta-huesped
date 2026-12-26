@@ -1,0 +1,190 @@
+/* Micrografía electrónica en falso color: toda la interfaz es gris, negra o blanca.
+   El color queda reservado para las cepas, así se ve de un vistazo dónde hay contagio. */
+@font-face { font-family: Saira; src: url(fuentes/saira.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 125%; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --fondo: #1a1b1c; --placa: #08090a; --panel: #242628; --borde: #ffffff30;
+  --tinta: #f1f3f4; --tenue: #b6bbbe; --mate: #dde1e3; --negro: #111213;
+  --c1: #ff6b4a; --c2: #ffd23f; --c3: #2fd6c3; --c4: #b79bff;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--fondo); color: var(--tinta); font: 16px/1.45 Saira, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-stretch: 118%; line-height: 1.05; text-wrap: balance; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.c1 { --c: var(--c1); } .c2 { --c: var(--c2); } .c3 { --c: var(--c3); } .c4 { --c: var(--c4); } .c0 { --c: #fff; }
+.chapa { color: var(--c); font-style: normal; }
+
+button, select, input { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--borde); border-radius: 4px; background: var(--panel); }
+button:hover:not(:disabled) { border-color: #fff; }
+button:disabled { cursor: default; color: var(--tenue); opacity: .85; }
+select, input { min-height: 44px; padding: 6px 10px; border: 1px solid var(--borde); border-radius: 4px; background: var(--placa); }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 2px #000; }
+.principal { background: #fff; color: #000; border-color: #fff; font-weight: 700; font-stretch: 108%; }
+.principal:hover:not(:disabled) { background: var(--mate); }
+.principal:disabled { background: #3a3d3f; border-color: #3a3d3f; color: var(--tenue); opacity: 1; }
+.enlace { background: none; border: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 4px; }
+
+#globo { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#globo:active { cursor: grabbing; }
+
+/* ---------- Portada ---------- */
+#inicio { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(330px, 500px) minmax(0, 1fr); pointer-events: none; }
+body:not([data-fase=inicio]) #inicio { display: none; }
+.portada { pointer-events: auto; padding: clamp(20px, 5vh, 56px) 0 24px clamp(18px, 4vw, 64px); display: grid; gap: 18px; align-content: center; }
+h1 { font-size: clamp(38px, 5.4vw, 74px); font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: .94; }
+.lema { font-size: 18px; max-width: 34ch; color: var(--mate); text-wrap: balance; }
+form { display: grid; gap: 14px; }
+.rapido { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rapido button { text-align: left; min-height: 54px; }
+summary { cursor: pointer; min-height: 32px; color: var(--mate); }
+details[open] summary { margin-bottom: 8px; }
+.rapido button[aria-pressed=true] { background: var(--mate); color: var(--negro); border-color: var(--mate); font-weight: 600; }
+.asientos, #filas { display: grid; gap: 6px; }
+.fila { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 12px; }
+.principal { justify-self: start; min-height: 50px; padding-inline: 26px; }
+.junto { display: flex; flex-wrap: wrap; gap: 8px; }
+#unir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; border-top: 1px solid var(--borde); padding-top: 14px; }
+#codigo { text-transform: uppercase; font-stretch: 120%; letter-spacing: .12em; }
+.muestra { position: relative; min-height: 300px; }
+.muestra #virus { position: absolute; width: min(74%, 78vh); aspect-ratio: 1; left: 2%; bottom: 3%; }
+
+/* ---------- Partida ---------- */
+#partida { position: absolute; inset: 0; display: grid; pointer-events: none;
+  grid-template: "cepa mundo region" minmax(0, 1fr) "cartas cartas cartas" auto "franja franja franja" auto / 272px minmax(0, 1fr) 312px; }
+#partida > * { pointer-events: auto; }
+#partida > #mundo { grid-area: mundo; position: relative; pointer-events: none; overflow: clip; }
+#cepa { grid-area: cepa; padding: 14px 0 8px 16px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; overflow: hidden; }
+#avatar { height: clamp(120px, 25vh, 230px); }
+#avatar #virus { width: 100%; height: 100%; display: block; }
+#ficha h3 { font-size: 21px; }
+.medidor { display: grid; grid-template-columns: 78px 1fr 20px; gap: 8px; align-items: center; font-size: 15px; }
+.medidor b { text-align: right; font-weight: 600; }
+.barra { height: 8px; background: #000; border: 1px solid #ffffff40; position: relative; overflow: hidden; }
+.barra i { position: absolute; inset: 0 auto 0 0; background: var(--c, #fff); transition: width .6s; }
+.rasgos { font-size: 14px; color: var(--tenue); margin-top: 6px; }
+#cronica { overflow: auto; font-size: 14.5px; line-height: 1.35; scrollbar-width: thin; }
+#cronica h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--tenue); }
+#cronica li { padding: 3px 0; border-top: 1px solid #ffffff18; }
+
+#marcas { position: absolute; inset: 0; }
+.marca { position: absolute; left: 0; top: 0; min-height: 0; padding: 0; border: 0; background: none; font-size: 13px; line-height: 1.1; font-stretch: 80%; display: grid; justify-items: center; pointer-events: auto; will-change: transform; text-shadow: 0 0 4px #000, 0 0 2px #000, 0 1px 0 #000; }
+.marca::before { content: ""; position: absolute; inset: -9px -7px; } /* zona de toque de 44 px */
+.marca b { min-width: 22px; height: 22px; padding: 0 5px; display: grid; place-items: center; background: #0b0c0dd9; border: 1px solid #ffffff8c; border-radius: 11px; font-weight: 700; font-stretch: 100%; text-shadow: none; }
+.marca span { display: none; margin-top: 3px; padding: 2px 6px; background: #0b0c0de6; font-size: 14px; font-weight: 600; white-space: nowrap; text-shadow: none; }
+.marca:hover, .marca:focus-visible, .marca.sel { z-index: 3; }
+.marca:hover span, .marca:focus-visible span, .marca.sel span { display: block; }
+.marca.sel b { background: #fff; color: #000; }
+.marca.foco b { border: 2px solid var(--c); }
+.marca.caida b { background: #000; border-style: dashed; color: var(--c); }
+.marca u { position: absolute; left: 100%; top: 1px; margin-left: 3px; display: flex; gap: 2px; text-decoration: none; }
+.marca svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; background: #000c; border-radius: 3px; }
+.mandos { position: absolute; top: 14px; left: 0; right: 0; display: flex; gap: 6px; justify-content: center; pointer-events: none; }
+.mandos button { pointer-events: auto; min-height: 36px; padding: 4px 12px; font-size: 14px; background: #0b0c0dc7; }
+.mandos button[aria-pressed=true] { background: var(--mate); color: var(--negro); }
+
+#region { grid-area: region; margin: 14px 16px 0 0; padding: 16px; background: #131415eb; border: 1px solid var(--borde); overflow: auto; align-self: start; max-height: calc(100% - 14px); scrollbar-width: thin; }
+#region h3 { font-size: 23px; margin-bottom: 4px; }
+#region .datos { font-size: 14.5px; color: var(--tenue); }
+#region .bloque { margin-top: 12px; }
+.linea { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.linea b { font-weight: 600; }
+.prevision { font-size: 14.5px; padding: 9px 11px; margin-top: 12px; background: #000; line-height: 1.35; }
+.acciones { display: grid; gap: 7px; margin-top: 12px; }
+.accion { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; text-align: left; padding: 9px 12px; }
+.accion b { font-weight: 650; }
+.accion small { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.3; color: var(--tenue); }
+.accion[aria-pressed=true], .accion[aria-pressed=true] small { background: var(--mate); color: var(--negro); }
+
+/* Cada carta es un portaobjetos: extremo esmerilado con el coste y vidrio con la muestra. */
+#cartas { grid-area: cartas; display: grid; grid-template-columns: repeat(3, minmax(0, 350px)); justify-content: center; gap: 12px; padding: 12px 16px; align-items: end; }
+.carta { display: grid; grid-template-columns: 62px 1fr; padding: 0; text-align: left; min-height: 104px; border-radius: 5px; overflow: hidden; align-items: stretch; transition: transform .18s;
+  background: linear-gradient(112deg, #45494c 0, #2c2f31 34%, #3a3d40 58%, #292b2d 100%); border: 1px solid #ffffff52; }
+.carta .lado { background: var(--mate); color: var(--negro); display: grid; place-content: center; justify-items: center; font-size: 13px; line-height: 1.05; }
+.carta .lado b { font-size: 30px; font-weight: 750; font-stretch: 110%; line-height: 1; }
+.carta .vidrio { padding: 10px 14px; display: grid; gap: 4px; align-content: center; font-size: 14.5px; line-height: 1.3; }
+.carta strong { font-size: 17.5px; font-weight: 650; line-height: 1.1; }
+.carta em { font-style: normal; color: var(--mate); }
+.carta .aviso { color: var(--tenue); }
+.carta[aria-pressed=true] { transform: translateY(-9px); border-color: #fff; box-shadow: 0 0 0 2px #fff; }
+.carta:disabled { opacity: 1; } .carta:disabled .lado { background: #8d9294; }
+.consigna { grid-column: 1 / -1; text-align: center; padding: 10px 16px; font-size: 17px; background: #131415eb; border: 1px solid var(--borde); justify-self: center; max-width: 70ch; }
+
+/* Banda negra de datos, como la que imprime un microscopio electrónico al pie de cada imagen. */
+#franja { grid-area: franja; background: var(--placa); border-top: 1px solid #ffffff55; padding: 9px 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; font-size: 15px; }
+#franja .dato { display: grid; gap: 3px; }
+#franja .dato > span { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+#franja .ancho { flex: 1 1 130px; max-width: 250px; }
+#franja .barra { height: 9px; }
+#franja .grande { font-size: 24px; font-weight: 700; font-stretch: 118%; line-height: 1; white-space: nowrap; }
+#franja .resumen { flex: 1 1 200px; text-align: right; font-size: 14.5px; color: var(--mate); line-height: 1.25; }
+#pestanas { display: none; }
+
+/* ---------- Diálogos ---------- */
+dialog { border: 1px solid var(--borde); background: #17181a; color: var(--tinta); padding: 0; width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+dialog::backdrop { background: #000000b8; }
+dialog > div { padding: clamp(18px, 4vw, 34px); display: grid; gap: 14px; }
+dialog h2 { font-size: clamp(25px, 4vw, 36px); }
+dialog h3 { font-size: 18px; margin-top: 6px; }
+dialog ol, dialog .puntos { display: grid; gap: 8px; padding-left: 22px; list-style: decimal; }
+dialog .puntos { list-style: disc; }
+#relevo { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; background: var(--placa); }
+#relevo[open] { display: grid; place-items: center; }
+#relevo > div { justify-items: center; text-align: center; font-size: 26px; gap: 28px; }
+#relevo .principal { justify-self: center; font-size: 20px; }
+.sello { display: block; font: 120px/1.1 Saira, sans-serif; color: var(--c); }
+#salaCodigo { font-size: 52px; font-weight: 800; font-stretch: 125%; letter-spacing: .1em; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 7px 8px 7px 0; border-top: 1px solid var(--borde); font-weight: 400; }
+td:not(:first-child), th:not(:first-child) { text-align: right; }
+
+/* ---------- Pantallas estrechas ---------- */
+@media (max-width: 1020px) {
+  #partida { grid-template: "mundo" minmax(200px, 1fr) "pestanas" auto "panel" auto "franja" auto / minmax(0, 1fr); }
+  #pestanas { grid-area: pestanas; display: grid; grid-template-columns: repeat(3, 1fr); background: #131415; border-top: 1px solid var(--borde); }
+  #pestanas button { border: 0; border-radius: 0; background: none; color: var(--tenue); }
+  #pestanas button[aria-current=true] { color: #fff; box-shadow: inset 0 3px #fff; background: #232527; }
+  #partida > #cartas, #partida > #region, #partida > #cepa { grid-area: panel; display: none; height: min(43vh, 330px); overflow: auto; margin: 0; max-height: none; align-self: stretch; background: #131415; border: 0; }
+  #partida[data-panel=cartas] > #cartas, #partida[data-panel=region] > #region { display: grid; }
+  #region { flex-direction: column; } #partida[data-panel=region] > #region { display: flex; }
+  #region > * { order: 3; } #region > h3 { order: 0; font-size: 20px; } #region > .prevision { order: 1; margin-top: 8px; } #region > .acciones { order: 2; } /* lo que se toca, arriba */
+  #partida[data-panel=cepa] > #cepa { display: grid; grid-template: "avatar ficha" auto "cronica cronica" auto / 130px 1fr; padding: 12px 16px; gap: 12px; }
+  #avatar { height: 130px; } #cronica { grid-area: cronica; overflow: visible; }
+  #cartas { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px 12px; align-content: start; }
+  .carta { min-height: 92px; } .carta[aria-pressed=true] { transform: none; }
+  #franja { gap: 7px 14px; padding: 8px 12px; }
+  #franja .grande { font-size: 20px; }
+  #franja .ancho { flex: 1 1 28%; max-width: none; order: 5; font-size: 14px; }
+  #franja .resumen { flex: 1 1 100%; text-align: left; order: 9; }
+  #franja .principal { margin-left: auto; min-height: 46px; padding-inline: 18px; }
+  .mandos { top: 8px; }
+}
+@media (max-width: 820px) {
+  #inicio { grid-template-columns: minmax(0, 1fr); }
+  .portada { padding: 0 16px 28px; grid-row: 2; background: linear-gradient(#1a1b1c00, #1a1b1cf2 70px); }
+  .muestra { height: 46vh; min-height: 250px; }
+  .muestra #virus { width: min(66%, 42vh); left: 17%; bottom: -4%; }
+  h1 { font-size: clamp(38px, 12.5vw, 64px); }
+}
+@media (max-width: 1020px) and (max-height: 640px) { #partida > #cartas, #partida > #region, #partida > #cepa { height: 190px; } }
+/* Móvil tumbado o zoom del 200 %: mapa a la izquierda y panel a la derecha, para que «Terminar semana» quepa siempre. */
+@media (min-width: 560px) and (max-width: 1020px) and (max-height: 500px) {
+  #partida { grid-template: "mundo pestanas" auto "mundo panel" minmax(0, 1fr) "franja franja" auto / minmax(0, 1fr) minmax(0, 1fr); }
+  #partida > #cartas, #partida > #region, #partida > #cepa { height: auto; }
+  #pestanas button { padding-inline: 6px; }
+  .mandos { gap: 4px; } .mandos button { padding: 4px 8px; }
+  #franja { flex-wrap: nowrap; }
+  #franja .ancho { flex: 1 1 60px; order: 0; } #franja .resumen { display: none; }
+}
+/* Alto contraste de Windows: las barras y lo pulsado se dicen con color, así que lo conservan. */
+@media (forced-colors: active) {
+  .barra i, .chapa, .marca b, .carta .lado { forced-color-adjust: none; }
+  [aria-pressed=true], [aria-current=true] { outline: 3px solid Highlight; outline-offset: -3px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
