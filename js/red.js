@@ -2,7 +2,8 @@
 // PeerJS solo presenta a los jugadores con el código de sala; las jugadas van directas al anfitrión.
 // shortcut: sin servidor de relevo, 1 o 2 de cada 10 parejas de redes no logran conectar; si molesta, añadir Firebase (ver DISENO.md).
 const Red = (() => {
-  const PREFIJO = 'planeta-huesped-1-', LETRAS = 'ABCDEFGHJKMNPQRTUVWXYZ2346789'; // sin letras que se confundan
+  const AQUI = document.currentScript; // el prototipo de alquimia usa este mismo archivo con otras salas
+  const PREFIJO = AQUI.dataset.salas || 'planeta-huesped-1-', LETRAS = 'ABCDEFGHJKMNPQRTUVWXYZ2346789'; // sin letras que se confundan
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
   const MAX = 200000, ESPERA = 20000; // caracteres por mensaje (una partida ocupa unos 15 000) y ms para conectar
   let peer = null, conexiones = {}, haciaAnfitrion = null;
@@ -19,7 +20,7 @@ const Red = (() => {
   function cargar() { // PeerJS solo se descarga si alguien juega en línea
     if (window.Peer) return Promise.resolve();
     return new Promise((ok, mal) => {
-      const s = document.createElement('script'); s.src = 'lib/peerjs.min.js';
+      const s = document.createElement('script'); s.src = new URL('../lib/peerjs.min.js', AQUI.src);
       s.onload = ok; s.onerror = () => mal({}); document.head.append(s);
     });
   }

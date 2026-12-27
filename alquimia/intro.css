@@ -1,0 +1,38 @@
+/* La llegada: historia y primeras decisiones, a pantalla completa sobre el globo. */
+body:has(#intro:not([hidden])) :is(#inicio, #partida, #trafico) { visibility: hidden; }
+#intro { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#intro .cielo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#intro .escenario { position: relative; margin: 14px; min-height: 0; }
+#intro .escenario.guia { cursor: grab; touch-action: none; } #intro .escenario.guia:active { cursor: grabbing; }
+#intro #virus { position: absolute; height: min(100%, 520px); max-width: 100%; aspect-ratio: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); animation: despierta 1.2s ease-out; }
+#intro .tablero { position: relative; width: min(1120px, 100%); margin: 0 auto; padding: 18px 24px 24px; display: grid; gap: 12px; max-height: 76vh; overflow: auto; scrollbar-width: thin; }
+#intro[data-paso=orbita] .tablero, #intro[data-paso=caida] .tablero { width: min(760px, calc(100% - 24px)); margin-bottom: 14px; background: var(--vidrio); border: 1px solid var(--borde); border-radius: 12px; padding: 14px 18px; }
+#intro[data-paso=historia] .tablero { min-height: 218px; align-content: end; justify-items: center; text-align: center; text-shadow: 0 0 10px #000, 0 0 3px #000; }
+#intro[data-paso=historia] .principal { justify-self: center; text-shadow: none; }
+#intro h2 { font-size: clamp(25px, 3vw, 42px); font-weight: 750; outline: none; box-shadow: none; } #intro .tablero > * { animation: asoma .5s ease-out; }
+#intro .tablero > p { font-size: 17px; color: var(--mate); max-width: 62ch; text-wrap: pretty; } #intro em { color: var(--c1); font-style: normal; font-weight: 600; }
+#intro .saltar { position: absolute; top: 14px; right: 14px; z-index: 2; background: var(--vidrio); }
+#intro .junto { align-items: center; }
+#intro .opciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#intro .opcion { display: grid; grid-template-columns: 40px 1fr; gap: 6px 10px; align-content: start; align-items: center; text-align: left; padding: 14px; background: var(--vidrio); font-size: 15px; line-height: 1.35; }
+#intro .opcion:hover { background: #2f3336; } #intro .opcion strong { font-size: 19px; line-height: 1.1; } #intro .opcion > span { grid-column: 1 / -1; color: var(--mate); }
+#intro .opcion svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } #intro .opcion svg .yo { fill: var(--c1); stroke: none; }
+#intro .opcion > .dato { display: block; padding-top: 6px; border-top: 1px solid var(--borde); color: var(--tinta); } #intro .opcion > .dato b { display: block; color: var(--tenue); font-size: 14px; font-weight: 600; }
+#intro .datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; font-size: 15px; line-height: 1.35; } #intro .datos li, #intro .claves li { color: var(--mate); } #intro .datos b, #intro .claves b { display: block; color: #fff; }
+#intro .claves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; line-height: 1.35; }
+#intro select { flex: 1 1 180px; max-width: 300px; }
+@keyframes asoma { from { opacity: 0; transform: translateY(8px); } }
+@keyframes despierta { from { opacity: 0; } }
+@media (max-width: 900px) {
+  #intro .opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  #intro .tablero { padding: 12px 14px 16px; } #intro .opciones { grid-template-columns: minmax(0, 1fr); gap: 8px; } #intro .opcion { padding: 10px 12px; font-size: 14.5px; }
+  #intro .opcion > span:not(.dato) { display: none; } #intro .opcion > .dato { padding-top: 0; border: 0; } #intro .opcion > .dato b { display: inline; }
+  #intro .datos, #intro .claves { grid-template-columns: minmax(0, 1fr); gap: 5px; font-size: 14.5px; } #intro .datos b { display: inline; }
+}
+@media (max-height: 500px) and (min-width: 561px) { /* móvil tumbado: el planeta a la izquierda */
+  #intro { grid-template: minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 3fr); } #intro .tablero, #intro[data-paso] .tablero { max-height: 100%; min-height: 0; align-self: center; margin: 0; padding: 12px 14px; justify-items: start; text-align: left; gap: 8px; } #intro[data-paso=historia] .principal { justify-self: start; }
+  #intro[data-paso] h2 { padding-right: 130px; font-size: 23px; } #intro .opcion { padding: 10px; font-size: 14px; }
+  #intro .datos, #intro .claves { grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 14.5px; } #intro .datos b, #intro .claves b { display: inline; }
+}

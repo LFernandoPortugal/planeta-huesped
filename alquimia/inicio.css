@@ -1,0 +1,86 @@
+/* Portada y creador. La partida está en alquimia.css. */
+#inicio svg, #creador svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Portada */
+#inicio { grid-template: "portada muestra" minmax(min-content, 1fr) "pasos pasos" auto "otro otro" auto / minmax(330px, 480px) minmax(0, 1fr); }
+.portada { grid-area: portada; padding-bottom: 20px; } .muestra { grid-area: muestra; }
+.lema { font-size: 20px; line-height: 1.35; max-width: 32ch; color: var(--tinta); }
+.portada .principal { min-height: 60px; padding-inline: 32px; font-size: 21px; font-stretch: 112%; box-shadow: 0 0 44px #ff6b4a59; }
+.portada .enlace { min-height: 44px; padding-inline: 10px; }
+.portada .junto { align-items: center; }
+#guardada { display: grid; gap: 4px; } /* con una partida a medias, el protagonista es «Continuar» */
+#guardada:not([hidden]) + form .principal { background: none; border-color: var(--c1); color: var(--tinta); box-shadow: none; min-height: 48px; padding-inline: 20px; font-size: 17px; }
+#guardada[hidden] + form .otra, #guardada:not([hidden]) + form .principal span:not(.otra) { display: none; }
+.ajustes { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; margin: 6px 0 0; padding: 0; border: 0; font-size: 15px; line-height: 1.3; }
+.ajustes legend { padding: 0; margin-bottom: 6px; color: var(--tenue); }
+.ajustes label { display: flex; gap: 9px; padding: 9px 12px; min-height: 44px; border: 1px solid var(--borde); border-radius: 10px; background: #14161899; cursor: pointer; color: var(--tenue); }
+.ajustes label:hover { border-color: #fff; } .ajustes b { display: block; color: var(--tinta); }
+.ajustes input { min-height: 0; width: 18px; height: 18px; flex: none; margin: 1px 0 0; accent-color: #fff; }
+.ajustes label:has(:checked) { border-color: #ffffffb3; background: #2d3134; color: var(--mate); } .ajustes label:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; } .ajustes input:focus-visible { outline: 0; box-shadow: none; }
+.portada .fila { grid-template-columns: auto 150px; justify-content: start; font-size: 15px; color: var(--tenue); } .portada select { color: var(--tinta); }
+.muestra #virus, #plato canvas { mask-image: radial-gradient(closest-side, #000 86%, #0000); } /* el halo no se corta en cuadrado */
+.etiqueta { position: absolute; right: 3%; bottom: 5%; width: 210px; display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--vidrio); backdrop-filter: blur(10px); pointer-events: auto; font-size: 14.5px; line-height: 1.35; color: var(--mate); }
+.etiqueta strong { display: block; color: var(--c1); font-size: 24px; line-height: 1.15; font-stretch: 112%; overflow-wrap: anywhere; } .etiqueta button { padding-inline: 8px; }
+.pasos { grid-area: pasos; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 32px; padding: 14px clamp(18px, 4vw, 64px); background: #08090ad9; border-top: 1px solid #ffffff40; pointer-events: auto; font-size: 15px; line-height: 1.35; color: var(--tenue); }
+.pasos li { display: flex; gap: 14px; align-items: center; } .pasos svg { flex: none; width: 40px; height: 40px; color: var(--c1); } .pasos strong { display: block; color: var(--tinta); font-size: 18px; font-stretch: 110%; }
+.otro { grid-area: otro; margin: 0; padding: 0 clamp(18px, 4vw, 64px) 8px; background: #08090ad9; pointer-events: auto; }
+
+#inicio[data-bando="0"] .lado1, #inicio:not([data-bando="0"]) .lado0, #guardada:not([hidden]) + form .principal span.lado0, #guardada:not([hidden]) + form .principal span.lado1 { display: none; }
+.ajustes.iguales { grid-template-columns: 1fr 1fr; } .ajustes.iguales label { padding-block: 6px; }
+.portada h1 { font-size: clamp(34px, 4.1vw, 66px); white-space: nowrap; } .portada { gap: 12px; padding-block: 14px; } .ajustes { margin-top: 0; } .ajustes legend { margin-bottom: 4px; }
+#unir { display: grid; gap: 8px; pointer-events: auto; } #unir h2 { font-size: 16px; } #unir .junto { gap: 8px 10px; } #unir label { font-size: 15px; color: var(--tenue); } #unir input { width: 6.4em; min-width: 0; text-transform: uppercase; }
+
+/* Creador: a un lado el virus, que cambia con cada elección; al otro, las preguntas. */
+#creador { width: min(1180px, calc(100vw - 24px)); height: min(860px, calc(100dvh - 24px)); overflow: hidden; border-radius: 16px; }
+#creadorTexto { height: 100%; padding: 0; gap: 0; grid-template: "cab cab" auto "probeta elige" minmax(0, 1fr) "pie pie" auto / 320px minmax(0, 1fr); }
+#creador header { grid-area: cab; display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 10px 24px; border-bottom: 1px solid var(--borde); } #creador h2 { font-size: 28px; }
+#cerrarCreador { width: 44px; padding: 0; display: grid; place-items: center; background: none; } #cerrarCreador svg { width: 22px; height: 22px; }
+.probeta { grid-area: probeta; padding: 0 24px 16px; overflow: auto; scrollbar-width: thin; background: radial-gradient(circle at 50% 24%, #33373a, #0e0f10 72%); }
+#plato { width: min(100%, 38vh); aspect-ratio: 1; margin: 0 auto; } #plato canvas { display: block; width: 100%; height: 100%; }
+.ficha { display: grid; gap: 14px; } .ficha label { display: grid; gap: 4px; font-size: 14px; color: var(--tenue); } .ficha input { width: 100%; color: var(--c1); font-size: 20px; font-weight: 700; }
+#medidas { --c: var(--c1); display: grid; gap: 10px; } #medidas dt { font-weight: 600; } #medidas small { font-size: 13.5px; font-weight: 400; color: var(--tenue); }
+#medidas dd { display: grid; grid-template-columns: 1fr 64px; align-items: center; gap: 10px; } #medidas b { font-size: 14px; font-weight: 600; text-align: right; } #medidas .barra { height: 10px; }
+#llevas { font-size: 14.5px; line-height: 1.35; color: var(--mate); }
+#elige { grid-area: elige; overflow: auto; padding: 4px 24px 20px; scrollbar-width: thin; scroll-padding-block: 12px; } #elige h3 { margin: 18px 0 8px; font-size: 19px; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); gap: 8px; } .tarjetas.tres { grid-template-columns: repeat(3, 1fr); } #modos { grid-template-columns: repeat(2, 1fr); }
+.tarjeta { --r: var(--mate); display: grid; grid-template-columns: 38px 1fr auto; gap: 0 12px; align-content: center; align-items: center; text-align: left; padding: 9px 12px; line-height: 1.25; }
+.tarjeta.azufre { --r: var(--azufre); } .tarjeta.mercurio { --r: var(--mercurio); } .tarjeta.sal { --r: var(--sal); }
+.tarjeta svg { grid-row: 1 / span 2; width: 38px; height: 38px; color: var(--r); } .tarjeta strong { font-size: 17px; } .tarjeta b { font-size: 14px; color: var(--mate); white-space: nowrap; }
+.tarjeta span { grid-column: 2 / -1; align-self: start; font-size: 14px; color: var(--tenue); }
+.tarjeta[aria-pressed=true] { background: var(--mate); border-color: #fff; color: var(--negro); } .tarjeta[aria-pressed=true] :is(svg, span, b) { color: var(--negro); }
+.tarjeta:disabled { opacity: 1; background: none; border-style: dashed; } .tarjeta:disabled svg { opacity: .45; }
+#elige details { margin-top: 18px; border: 1px solid var(--borde); border-radius: 12px; padding: 0 14px; } #elige details + details { margin-top: 8px; } #elige details[open] { padding-bottom: 14px; }
+#elige summary { min-height: 48px; padding: 12px 0; font-weight: 600; color: var(--tinta); margin: 0; border-radius: 10px; } #experto { font-size: 15px; color: var(--mate); max-width: 70ch; }
+.balanza { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 15px; } .balanza p { flex: 1 1 200px; max-width: 44ch; color: var(--mate); } .balanza svg { width: 200px; flex: none; }
+.balanza svg circle { fill: #2d3134; } .balanza svg > path { fill: #2d3134; } .balanza text { fill: #fff; stroke: none; text-anchor: middle; font-size: 20px; font-weight: 700; }
+#viga { transform-origin: 110px 44px; transition: transform .4s; } .balanza.mal #viga { stroke: var(--c1); stroke-width: 2.5; }
+#creador footer { grid-area: pie; display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-top: 1px solid var(--borde); } #listo:disabled { background: #3a3d3f; border-color: #3a3d3f; color: var(--tenue); } #creador footer p { flex: 1; line-height: 1.3; }
+
+@media (max-width: 1020px) { #plato { width: min(100%, 26vh); } #creadorTexto { grid-template-columns: 270px minmax(0, 1fr); } .probeta, #elige { padding-inline: 16px; } }
+@media (max-width: 820px) {
+  #inicio { grid-template: "muestra" auto "portada" auto "pasos" auto "otro" auto / minmax(0, 1fr); }
+  .muestra { height: 34vh; min-height: 190px; } .muestra #virus { width: min(56%, 34vh); left: 1%; bottom: 0; }
+  .portada { grid-row: auto; gap: 14px; } .portada h1 { font-size: clamp(34px, 11vw, 60px); } .lema { font-size: 18px; } .portada .enlace { padding-inline: 0; }
+  .etiqueta { right: 12px; bottom: 8px; width: 42%; padding: 10px; gap: 8px; font-size: 13.5px; } .etiqueta strong { font-size: 19px; }
+  .pasos { grid-template-columns: 1fr; padding-inline: 16px; gap: 14px; } .otro { padding-inline: 16px; padding-top: 6px; }
+}
+@media (max-width: 640px) {
+  #creador { width: 100vw; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  #creadorTexto { grid-template: "cab" auto "probeta" auto "elige" minmax(0, 1fr) "pie" auto / minmax(0, 1fr); }
+  #creador header { padding: 4px 6px 4px 16px; } #creador h2 { font-size: 23px; }
+  .probeta { display: grid; grid-template-columns: 116px 1fr; align-items: center; gap: 12px; padding: 6px 16px; background: #0e0f10; } #plato { width: 116px; }
+  .ficha { gap: 5px; } .ficha label { grid-template-columns: auto 1fr; align-items: center; gap: 8px; } .ficha input { font-size: 17px; } #medidas { gap: 0; } #medidas > div { display: grid; grid-template-columns: 66px 1fr; align-items: center; font-size: 14px; } #medidas small, #llevas { display: none; }
+  #medidas dd { grid-template-columns: 1fr 58px; gap: 8px; }
+  #elige { padding-inline: 12px; } #elige h3 { margin-top: 14px; }
+  .tarjetas, .tarjetas.tres, #modos { grid-template-columns: 1fr; gap: 6px; } #creador footer { padding: 8px 12px; font-size: 14px; } #saldoVirus span { display: none; } #creador footer button { padding-inline: 12px; }
+}
+/* Móvil tumbado: dos columnas y todo más bajo, para que el botón quepa sin bajar. */
+@media (min-width: 560px) and (max-height: 500px) {
+  #inicio { grid-template: "portada muestra" auto "pasos pasos" auto "otro otro" auto / minmax(0, 1.15fr) minmax(0, 1fr); }
+  .portada { padding: 14px 0 14px 18px; gap: 10px; background: none; } .portada h1 { font-size: 34px; } .lema { font-size: 16px; } .portada .principal { min-height: 50px; font-size: 18px; padding-inline: 20px; }
+  .muestra { height: auto; min-height: 330px; } .muestra #virus { width: 62%; left: 0; bottom: auto; top: 10px; } .etiqueta { width: 170px; bottom: 14px; } .pasos { grid-template-columns: repeat(3, 1fr); gap: 16px; } .pasos li { align-items: start; } .pasos svg { width: 28px; height: 28px; }
+  #creadorTexto { grid-template-columns: 250px minmax(0, 1fr); } #creador header { padding-block: 2px; } #creador h2 { font-size: 21px; } #creador footer { padding-block: 5px; font-size: 14px; line-height: 1.2; } #creador footer .principal { min-height: 44px; }
+  .probeta { display: grid; grid-template-columns: 84px 1fr; gap: 8px 10px; align-content: start; padding-block: 8px; } #plato { width: 84px; } .ficha { display: contents; } .ficha label { align-self: center; } #medidas, #llevas { grid-column: 1 / -1; }
+  #medidas { gap: 6px; } #medidas > div { display: grid; grid-template-columns: 68px 1fr; align-items: center; } #medidas dt, #llevas { font-size: 14px; } #medidas small { display: none; }
+}
+@media (forced-colors: active) { #medidas .barra i { forced-color-adjust: none; } }

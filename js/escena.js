@@ -157,13 +157,13 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
     }
 
     // Mismas cuentas que el sombreador, para colocar los botones de las regiones.
-    function proyectar(lon, lat) {
+    function proyectar(lon, lat, alto = 0) {
       const d = lon - cam.lon, c = Math.cos(lat), s = Math.sin(lat), c0 = Math.cos(cam.lat), s0 = Math.sin(cam.lat);
-      const z = s0 * s + c0 * c * Math.cos(d), ex = c * Math.sin(d) * g.rad, ey = (c0 * s - s0 * c * Math.cos(d)) * g.rad;
+      const z = s0 * s + c0 * c * Math.cos(d), ex = c * Math.sin(d) * g.rad, ey = (c0 * s - s0 * c * Math.cos(d)) * g.rad, sube = 1 + alto;
       const l = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, t = Math.asin(0.8660254 * s), a = t * t, b = a * a * a;
       const px = 3.4641016 * l * Math.cos(t) / (3 * (0.034164 * b * a + 0.006251 * b - 0.243318 * a + 1.340264)) * g.esc, py = t * (1.340264 - 0.081106 * a + b * (0.000893 + 0.003796 * a)) * g.esc - g.sub;
       const m = cam.plano;
-      return { x: g.cx + ex * (1 - m) + px * m, y: g.cy - ey * (1 - m) - py * m, z: z * (1 - m) + m };
+      return { x: g.cx + ex * sube * (1 - m) + px * m, y: g.cy - ey * sube * (1 - m) - (py + alto * g.esc * 0.9) * m, z: z * (1 - m) + m };
     }
     function regionEn(x, y) { // la del punto de tierra más cercano, con margen para dedos
       let mejor = -1, dist = (matchMedia('(pointer: coarse)').matches ? 30 : 18) ** 2;
@@ -260,7 +260,7 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
 
     medir(); requestAnimationFrame(cuadro);
     return {
-      hayGL: !!gl, proyectar: r => proyectar(W.regiones[r].centro[0] * RAD, W.regiones[r].centro[1] * RAD), mostrar, seleccionar, viaje, mirar, acercar, ventana: v => { ventana = v; },
+      hayGL: !!gl, punto: (lon, lat, alto) => proyectar(lon * RAD, lat * RAD, alto), proyectar: r => proyectar(W.regiones[r].centro[0] * RAD, W.regiones[r].centro[1] * RAD), mostrar, seleccionar, viaje, mirar, acercar, ventana: v => { ventana = v; },
       plano: v => { meta.plano = v ? 1 : 0; if (v) meta.zoom = Math.min(meta.zoom, 1.6); }, girar: v => { giro = v; }, km: px => px / g.rad * 6371,
       set alDibujar(f) { alDibujar = f; }, set alTocar(f) { alTocar = f; },
     };
