@@ -28,14 +28,17 @@
       </fieldset>
       <fieldset class="ajustes iguales">
         <legend>Ritmo de la partida</legend>
-        <label><input type="radio" name="modo" value="vivo" checked><span><b>En vivo</b> el tiempo corre, con pausa</span></label>
+        <label><input type="radio" name="modo" value="vivo" checked><span><b>En vivo</b> el tiempo corre</span></label>
         <label><input type="radio" name="modo" value="turnos"><span><b>Por turnos</b> piensa sin prisa</span></label>
       </fieldset>
-      <label class="fila">Dificultad
-        <select id="nivel"><option value="2">Fácil</option><option value="1" selected>Normal</option><option value="0">Difícil</option></select></label>
+      <div class="dos">
+        <label>Cómo se gana <select id="reto" aria-describedby="retoTexto"><option value="colapso">Colapso</option><option value="total">Pandemia total</option><option value="infinito">Infinito</option></select></label>
+        <label>Dificultad <select id="nivel"><option value="2">Fácil</option><option value="1" selected>Normal</option><option value="0">Difícil</option></select></label>
+      </div>
+      <p class="rasgos" id="retoTexto" role="status"></p>
     </form>
     <form id="unir" aria-labelledby="unirTitulo">
-      <h2 id="unirTitulo">Contra otra persona, en línea, con el bando y el ritmo de arriba</h2>
+      <h2 id="unirTitulo">Contra otra persona, en línea, con los ajustes de arriba</h2>
       <div class="junto"><button type="button" id="crearSala">Crear sala</button><label for="codigo">o con código</label><input id="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="5" size="6"><button>Entrar</button></div>
     </form>
   </div>

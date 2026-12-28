@@ -43,16 +43,26 @@
   // ---------- Portada ----------
   $('#mesa').onsubmit = ev => { ev.preventDefault(); preparar('bot'); NOMBRE[1] = asientos[1] === 'local' ? creador.mio.nombre : 'Coral'; torpeza = +$('#nivel').value; empezar(); };
   function preparar(otro) { // reparte los bandos según la portada
-    const b = $('[name=bando]:checked').value; asientos = b === '1' ? [otro, 'local'] : ['local', otro]; modo = $('[name=modo]:checked').value; vel = 1;
+    const b = $('[name=bando]:checked').value; asientos = b === '1' ? [otro, 'local'] : ['local', otro]; reto = $('#reto').value; modo = $('[name=modo]:checked').value; vel = 1;
   }
-  $$('[name=bando]').forEach(x => { x.onchange = () => { $('#inicio').dataset.bando = $('[name=bando]:checked').value; }; });
+  let reto = 'colapso';
+  function ajustes() { // el infinito es para el virus en solitario: para la Humanidad, cada oleada sería ganar y seguir
+    const hum = $('[name=bando]:checked').value === '0', op = $('#reto [value=infinito]'); $('#inicio').dataset.bando = hum ? '0' : '1';
+    op.disabled = hum; if (hum && $('#reto').value === 'infinito') $('#reto').value = 'colapso';
+    const r = $('#reto').value; $('#crearSala').disabled = r === 'infinito';
+    let mejor; try { mejor = JSON.parse(localStorage.getItem(RECORD)); } catch { /* sin récord */ }
+    $('#retoTexto').textContent = { colapso: `El virus gana al sumar ${K.metas[1]} puntos con las regiones que colapsan.`, total: `El virus gana si las ${Motor.N} regiones están infectadas o caídas a la vez.`,
+      infinito: `Cada ${K.metas[1]} puntos, otra oleada con la vacuna más rápida.${mejor ? ` Tu récord: oleada ${Number(mejor.ola)}, semana ${Number(mejor.semana)}.` : ''}` }[r];
+  }
+  const RECORD = 'planeta-huesped-alquimia-record';
+  for (const x of [...$$('[name=bando]'), $('#reto')]) x.onchange = ajustes;
 
   const naturaleza = d => `Nace con ${CEPA[Motor.natal(d)].nombre}`, rasgosDe = d => d.rasgos.map(x => RASGO[x].nombre).join(', ') || 'sin rasgos';
   const creador = Creador({ virus, efectos: x => efectos(x), naturaleza, rasgosDe }), limpiarNombre = creador.limpiarNombre;
 
   // ---------- Guardado ----------
   // shortcut: un solo hueco y solo partidas sin conexión; si se piden varias, una clave por partida. Subir VERSION si cambian las reglas o el estado.
-  const CLAVE = 'planeta-huesped-alquimia', VERSION = 6;
+  const CLAVE = 'planeta-huesped-alquimia', VERSION = 8;
   function guardar() {
     if (papel !== 'solo') return;
     try { localStorage.setItem(CLAVE, JSON.stringify({ v: VERSION, e, previo, semilla, asientos, torpeza, modo, vel, nombre: NOMBRE[1] })); guardado = true; } catch { guardado = false; } // sin permiso o sin espacio se juega igual
@@ -64,7 +74,7 @@
   function continuar() {
     const g = leer(); if (!g) return portada();
     try {
-      ({ semilla, asientos, torpeza, modo, vel } = g); NOMBRE[1] = limpiarNombre(g.nombre);
+      ({ semilla, asientos, torpeza, modo, vel } = g); reto = g.e.reto; NOMBRE[1] = limpiarNombre(g.nombre);
       aPartida(); ({ e, previo } = g); pausa = modo === 'vivo'; semana(); // al volver, el tiempo espera
     } catch { borrar(); portada(); }
   }
@@ -75,7 +85,7 @@
     guardado = false; e = previo = null; yo = -1; callar(); intro.cerrar(); elegir(-1);
     document.body.dataset.fase = 'inicio'; $('#partida').hidden = true; $('#inicio').hidden = false;
     $('#muestra').append($('#virus')); globo.ventana($('#muestra')); globo.plano(false); globo.mostrar(Motor.nueva({ cepas: 1, semilla: 1 })); globo.girar(true);
-    creador.pintar();
+    creador.pintar(); ajustes();
     $('#vistaPlana').setAttribute('aria-pressed', false);
     $$('dialog[open]').forEach(d => d.close());
     const g = leer(); $('#guardada').hidden = !g;
@@ -95,7 +105,7 @@
     const diseno = mismoMazo !== undefined && e ? e.cepas[0].diseno : asientos[1] === 'local' ? creador.mio.d : disenoRival || Motor.limpiar({}); // la revancha repite virus
     aPartida();
     if (mismoMazo !== true) semilla = Math.floor(Math.random() * 2 ** 31);
-    e = Motor.nueva({ cepas: asientos.length - 1, semilla, disenos: [diseno] });
+    e = Motor.nueva({ cepas: asientos.length - 1, semilla, disenos: [diseno], reto });
     difundir(); semana();
   }
   function semana() {
@@ -168,14 +178,17 @@
     }
     const hay = q => v.registro.some(x => x.t === q);
     Sonido.tocar('semana'); if (hay(local() ? 'destila' : 'analiza')) Sonido.tocar('gota', 0.9); if (hay('detecta')) Sonido.tocar('alerta', 0.5); if (hay('colapsa')) Sonido.tocar('colapso', 0.9);
+    if (hay('ola')) { cartel(`Oleada ${e.ola}: la vacuna va más rápida`); Sonido.tocar('gana'); }
   }
   function terminar(a) {
     const v = Motor.vista(e, Math.max(0, a));
     if (previo) { globo.mostrar(Motor.vista(previo, Math.max(0, a))); } globo.mostrar(e, 1.8); viajes(v);
     borrar(); yo = -1; Sonido.ambiente(false); contar(v); pintar();
-    const g = e.ganador, gana = g.includes(a), humanidad = g[0] === 0;
-    const titulo = humanidad ? 'La Humanidad resiste' : g.length > 1 ? 'Empate: ' + g.map(x => NOMBRE[x]).join(' y ') : `${NOMBRE[g[0]]} domina el planeta`;
-    const causa = humanidad ? `La vacuna llegó en la semana ${e.semana - 1}, antes de que ninguna cepa sumara ${K.metas[e.cepas.length]} puntos.` : `Alcanzó los ${K.metas[e.cepas.length]} puntos de colapso en la semana ${e.semana - 1}, con la vacuna al ${num(Math.floor(e.vacuna))} %.`;
+    const g = e.ganador, gana = g.includes(a), humanidad = g[0] === 0, fin = e.semana - 1, sinFin = e.reto === 'infinito', objetivo = e.reto === 'total' ? `tuviera las ${Motor.N} regiones a la vez` : `sumara ${K.metas[e.cepas.length]} puntos`;
+    let mejor = false;
+    if (sinFin) try { const r = JSON.parse(localStorage.getItem(RECORD)); mejor = !r || e.ola > r.ola || (e.ola === r.ola && fin > r.semana); if (mejor) localStorage.setItem(RECORD, JSON.stringify({ ola: e.ola, semana: fin })); } catch { /* sin récord */ }
+    const titulo = sinFin ? `Aguantaste ${fin} semanas` : humanidad ? 'La Humanidad resiste' : g.length > 1 ? 'Empate: ' + g.map(x => NOMBRE[x]).join(' y ') : `${NOMBRE[g[0]]} domina el planeta`;
+    const causa = sinFin ? `La vacuna te alcanzó en la oleada ${e.ola}.${mejor ? ' Es tu mejor marca.' : ''}` : humanidad ? `La vacuna llegó en la semana ${fin}, antes de que el virus ${objetivo}.` : e.reto === 'total' ? `Tuvo las ${Motor.N} regiones a la vez en la semana ${fin}, con la vacuna al ${num(Math.floor(e.vacuna))} %.` : `Alcanzó los ${K.metas[e.cepas.length]} puntos de colapso en la semana ${e.semana - 1}, con la vacuna al ${num(Math.floor(e.vacuna))} %.`;
     const L = e.cepas[0].llegada || {}, via = LLEGADA.via[L.via], huesped = LLEGADA.huesped[L.huesped];
     $('#finalTexto').innerHTML = `<h2>${titulo}</h2><p>${gana && locales() === 1 ? 'Has ganado. ' : ''}${causa}</p>
       <table><tr><th scope="col">Cepa</th><th scope="col">Puntos</th><th scope="col">Regiones</th><th scope="col">Infectados en total</th></tr>
@@ -193,6 +206,7 @@
   // ---------- Crónica: qué pasó la semana pasada ----------
   function contar(v) {
     const n = a => chapa(a), texto = {
+      ola: x => `<strong>Empieza la oleada ${x.n}</strong>: el mundo se repone, tu virus vuelve desde sus reservas y la vacuna va más rápida.`,
       colapsa: x => `<strong>${lugar(x.r)} colapsa</strong>: ${W.regiones[x.r].valor} puntos para ${n(x.k + 1)}.`,
       destila: x => `${n(x.k + 1)} destila en ${lugar(x.r)}: +${x.n} de esencia.`,
       analiza: x => `La Humanidad analiza el matraz de ${lugar(x.r)}: +${x.n} muestra${x.n === 1 ? '' : 's'}.`,
@@ -207,7 +221,7 @@
       cepa: x => `${n(x.k + 1)}: ${ACCION[x.tipo].nombre.toLowerCase()} en ${lugar(x.r)}.`,
     };
     const orden = Object.keys(texto), hechos = v.registro.slice().sort((a, b) => orden.indexOf(a.t) - orden.indexOf(b.t)).map(x => texto[x.t](x));
-    if (previo && e.semana > 1) { const d = e.vacuna - previo.vacuna; hechos.push(`La vacuna ${d >= 0 ? 'avanza' : 'retrocede'} ${num(Math.abs(d), 1)} puntos.`); }
+    if (previo && e.semana > 1 && previo.ola === e.ola) { const d = e.vacuna - previo.vacuna; hechos.push(`La vacuna ${d >= 0 ? 'avanza' : 'retrocede'} ${num(Math.abs(d), 1)} puntos.`); }
     $('#cronica').innerHTML = hechos.length ? `<h4>${e.semana > 1 ? 'Semana ' + (e.semana - 1) : 'Origen'}</h4><ul>${hechos.map(h => `<li>${h}</li>`).join('')}</ul>` : '';
     $('#voz').textContent = v.registro.filter(x => x.t !== 'falla').map(x => texto[x.t](x).replace(/<[^>]+>/g, '')).join(' ');
   }
@@ -226,7 +240,7 @@
   const barra = (v, max, clase = '') => `<div class="barra ${clase}"><i style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></i></div>`;
 
   function pintarFranja() {
-    const meta = K.metas[e.cepas.length], juego = yo >= 0;
+    const meta = Motor.meta(e), juego = yo >= 0, van = k => Motor.avance(e.ganador ? e : vistaMia(), k), unidad = { total: local() || e.ganador ? ' regiones' : ' vistas', infinito: `, oleada ${e.ola}` }[e.reto] || '';
     let resumen = '';
     const paso = (hecho, texto, donde) => `<button type="button" class="paso ${hecho ? 'hecho' : ''}" data-ir="${donde}">${hecho ? '<span aria-hidden="true">✓</span> ' : ''}${hecho || texto}</button>`;
     if (!juego) {
@@ -240,7 +254,7 @@
     $('#franja').innerHTML = `
       <div class="grande">${e.semana ? 'Semana ' + (e.semana - (e.ganador ? 1 : 0)) : 'Origen'}${enVivo() ? ' <small id="dia"></small>' : ''}</div>
       <div class="dato ancho" data-info="vacuna" tabindex="0"><span>Vacuna <b>${num(Math.floor(e.vacuna))} %</b></span>${barra(e.vacuna, 100)}</div>
-      ${e.cepas.map((c, k) => `<div class="dato ancho c${k + 1}"><span><span>${chapa(k + 1)}</span> <b>${num(c.pts)} de ${meta}</b></span>${barra(c.pts, meta)}</div>`).join('')}
+      ${e.cepas.map((c, k) => `<div class="dato ancho c${k + 1}"><span><span>${chapa(k + 1)}</span> <b>${num(van(k))} de ${meta}${unidad}</b></span>${barra(van(k), meta)}</div>`).join('')}
       <div class="resumen">${resumen}</div>
       ${e.semana > 0 && local() ? `<div class="recurso" id="muestras" data-info="muestras" tabindex="0"><b>${e.hum.saldo}</b> <span>muestra${e.hum.saldo === 1 ? '' : 's'}</span></div>` : ''}
       ${juego && e.semana > 0 ? `<div class="recurso mio${Math.min(1, yo)}" id="${yo ? 'esencia' : 'muestras'}" data-info="${yo ? 'esencia' : 'muestras'}" tabindex="0">${moneda()}<b>${saldo()}</b> <span>${yo ? 'esencia' : 'muestras'}${orden.matraz !== null ? `, +${pagoDe(orden.matraz)}` : ''}</span></div>` : ''}
@@ -321,7 +335,8 @@
   const niveles = (don, deuda) => Object.keys({ ...don, ...deuda }).map(v => `<li><strong>${VIRTUD[v].nombre}</strong>${don[v] ? `<span class="don">Don: ${VIRTUD[v].don(don[v])}.</span>` : ''}${deuda[v] ? `<span>Deuda: ${VIRTUD[v].deuda(deuda[v])}.</span>` : '<span>Sin deuda.</span>'}</li>`).join('');
   // Dónde va cada mutación: tres ramas alrededor del centro. Lo caliente dentro, lo frío en la punta.
   const COLOCA = { caliente: [104, 0], humedo: [196, -32], seco: [196, 32], frio: [268, 0] }, GIRO = { azufre: -90, sal: 30, mercurio: 150 };
-  const sitio = (id, estrecho) => { const x = CEPA[id], [d, g] = COLOCA[x.q], a = (GIRO[x.p] + g) * Math.PI / 180; return [d * Math.cos(a) * (estrecho ? 0.66 : 1.22), d * Math.sin(a)]; };
+  const sitio = (id, estrecho) => punto(GIRO[CEPA[id].p], CEPA[id].q, estrecho);
+  const punto = (giro, hueco, estrecho) => { const [d, g] = COLOCA[hueco], a = (giro + g) * Math.PI / 180; return [d * Math.cos(a) * (estrecho ? 0.66 : 1.22), d * Math.sin(a)]; };
   // Qué pasa con una mutación ahora mismo; de aquí salen el dibujo, el aviso y la descripción.
   function estado(id) {
     const c = e.cepas[0], x = CEPA[id], activo = yo > 0 && e.semana > 0;
@@ -370,18 +385,48 @@
   }
 
   // ---------- Medidas: el panel de la Humanidad ----------
+  const RAMA = { detectar: ['Detectar', 'Ver antes y saber más'], contener: ['Contener', 'Frenar el contagio'], curar: ['Curar', 'Salvar y vacunar'] }, GIRO_HUM = { detectar: -90, curar: 30, contener: 150 };
+  const DIBUJO_HUM = { // trazos de 24x24
+    vigilancia: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', muestras: 'M9 3h6M10 3v13a2 2 0 0 0 4 0V3M10 11h4M5 21h14', cooperacion: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+    secuencia: 'M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9M9 5h6M9 19h6', mascarillas: 'M5 9c4-2 10-2 14 0v5c-3 5-11 5-14 0zM5 10H3v3l2 1M19 10h2v3l-2 1M9 12h6', campana: 'M4 10v4l3 .5L16 19V5L7 9.5zM8 15l1 5h2.5M19 9.5a4 4 0 0 1 0 5',
+    ayuda: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', controles: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6.5 12h11', personal: 'M12 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5 21c0-5 3-8 7-8s7 3 7 8M12 15v4M10 17h4',
+    antivirales: 'M7 17a4.2 4.2 0 0 1 0-6l4-4a4.2 4.2 0 0 1 6 6l-4 4a4.2 4.2 0 0 1-6 0zM9 9l6 6', anticuerpos: 'M12 21v-9M12 12 6 5M12 12l6-7M9 5 5.5 8.5M15 5l3.5 3.5', ensayo: 'M14 4l6 6M17 7l-9 9-3 1 1-3 9-9M10 10l3 3M5 17l-2 4',
+  };
+  const lugarHum = id => [GIRO_HUM[HUM[id].rama], ['caliente', 'humedo', 'seco', 'frio'][Object.keys(HUM).filter(x => HUM[x].rama === HUM[id].rama).indexOf(id)]];
+  function estadoHum(id) {
+    const x = HUM[id], n = e.hum.cartas[id] || 0, activo = !yo && e.semana > 0, mia = n ? 'mia' : 'abierta';
+    if (activo && orden.carta === id) return { clase: 'puesta', texto: 'La pones en marcha al terminar la semana', toca: true };
+    if (n >= x.max) return { clase: 'mia', texto: 'En marcha, al máximo' };
+    if (!Motor.dispone(e.hum, id)) return { clase: 'cerrada', texto: `Cerrada: antes necesitas ${x.tras.map(y => HUM[y].nombre).join(' o ')}` };
+    const falta = activo ? Motor.precio(e, 0, id) - saldo() - (orden.carta ? Motor.precio(e, 0, orden.carta) : 0) : 0;
+    return falta > 0 ? { clase: mia + ' cara', texto: `Te faltan ${falta} muestras` } : { clase: mia + ' mas', texto: activo ? n ? 'Puedes repetirla' : 'Puedes ponerla en marcha' : 'Abierta', toca: activo };
+  }
   function pintarMedidas() {
-    const caja = $('#cartas'), alto = caja.scrollTop, v = vistaMia(), c = v.cepas[0], juega = !yo && e.semana > 0, libre = juega ? saldo() + (orden.carta ? HUM[orden.carta].coste : 0) : 0;
-    const ofrece = v.oferta.hum, usadas = Object.entries(v.hum.cartas), conocida = v.reg.some(r => r.det && r.inf[0] > 0);
-    caja.innerHTML = `<div class="medidas"><h3>Medidas de esta semana</h3><p>Elige una como mucho. La semana que viene habrá otras tres.</p>
-      ${ofrece.map(id => { const x = HUM[id], puesta = juega && orden.carta === id, agotada = (v.hum.cartas[id] || 0) >= x.max, falta = x.coste - libre;
-        return `<button type="button" class="medida" data-medida="${id}" aria-pressed="${puesta}" ${!juega || (!puesta && (agotada || falta > 0)) ? 'disabled' : ''}><b>${x.nombre}</b><span>${x.coste} ${moneda()}</span><small>${x.texto}${agotada ? ' Ya no se puede repetir.' : juega && falta > 0 && !puesta ? ` Te faltan ${falta}.` : ''}</small></button>`; }).join('')}
-      ${usadas.length ? `<h3>En marcha</h3><ul class="virtudes">${usadas.map(([id, n]) => `<li><strong>${HUM[id].nombre}${n > 1 ? ' ×' + n : ''}</strong><span>${HUM[id].texto}</span></li>`).join('')}</ul>` : ''}</div>
+    const caja = $('#cartas'), alto = caja.scrollTop, v = vistaMia(), c = v.cepas[0], juega = !yo && e.semana > 0;
+    const conocida = v.reg.some(r => r.det && r.inf[0] > 0), hechas = v.hum.cartas, ids = Object.keys(HUM);
+    const estrecho = innerWidth < 620, an = estrecho ? 420 : 760, X = an / 2, Y = 306, en = id => { const [g, h] = lugarHum(id), [x, y] = punto(g, h, estrecho), aire = estrecho && (h === 'humedo' || h === 'seco') ? 1.22 : 1; return [Math.round(X + x * aire), Math.round(Y + y)]; };
+    const linea = (de, a, clase) => `<line class="rama ${clase}" x1="${de[0]}" y1="${de[1]}" x2="${en(a)[0]}" y2="${en(a)[1]}"/>`;
+    const nodo = id => {
+      const x = HUM[id], s = estadoHum(id), [a, b] = en(id), n = hechas[id] || 0, coste = Motor.precio(e, 0, id), [uno, ...resto] = x.nombre.split(' ');
+      return `<g class="nodo ${x.rama} ${s.clase}" role="button" tabindex="0" data-medida="${id}" data-info="med:${id}" aria-pressed="${s.clase === 'puesta'}" aria-disabled="${!s.toca}" aria-label="${x.nombre}. ${s.texto}. ${n < x.max ? `Cuesta ${coste}. ` : ''}Hecha ${n} de ${x.max}." transform="translate(${a} ${b})">
+        <circle class="aura" r="34"/><circle class="cuerpo" r="27"/><path class="dibujo" transform="translate(-14.4 -14.4) scale(1.2)" d="${DIBUJO_HUM[id]}"/>
+        ${n < x.max ? `<g transform="translate(21 -21)"><circle class="precio" r="11.5"/><text class="num" y="4.5">${coste}</text></g>` : ''}
+        <text class="nombre" y="44">${uno}</text>${resto.length ? `<text class="nombre" y="59">${resto.join(' ')}</text>` : ''}${x.max > 1 ? `<text class="oculta ${n ? 'sabida' : ''}" y="${resto.length ? 74 : 59}">${n} de ${x.max}</text>` : ''}</g>`;
+    };
+    const rotulo = Object.entries({ detectar: [X + (estrecho ? 128 : 200), 34], curar: [X + (estrecho ? 150 : 285), estrecho ? 556 : 538], contener: [X - (estrecho ? 150 : 285), estrecho ? 556 : 538] }).map(([r, [x, y]]) => `<g class="rotulo ${r}"><text x="${x}" y="${y}">${RAMA[r][0]}</text><text class="que" x="${x}" y="${y + 17}">${RAMA[r][1]}</text></g>`).join('');
+    caja.innerHTML = `<div id="arbol" class="hum"><svg viewBox="0 0 ${an} 584" role="group" aria-label="Árbol de la Humanidad">
+      ${ids.flatMap(id => HUM[id].tras.length ? HUM[id].tras.map(a => linea(en(a), id, hechas[a] && hechas[id] ? 'viva' : hechas[a] ? 'cerca' : '')) : [linea([X, Y], id, hechas[id] ? 'viva' : 'cerca')]).join('')}
+      <circle class="centro" cx="${X}" cy="${Y}" r="20"/><path class="centro" transform="translate(${X - 12} ${Y - 12})" d="${DIBUJO.sal}"/>${rotulo}${ids.map(nodo).join('')}</svg></div>
       <div id="crisol" aria-label="Informe del virus"><h3>Informe del virus</h3>${conocida ? `<p>${naturaleza(c.diseno)}, ${rasgosDe(c.diseno)}.</p>
         <ul class="virtudes">${Object.keys(c.cartas).map(id => `<li><strong>${CEPA[id].nombre}</strong><span>${[efectos(CEPA[id]), CEPA[id].texto].filter(Boolean).join('. ')}</span></li>`).join('')}</ul>
         ${Object.keys(c.don).length ? `<h3>Sus virtudes</h3><ul class="virtudes">${niveles(c.don, c.deuda)}</ul>` : '<p>Aún no ha fusionado mutaciones.</p>'}` : '<p>No has detectado ningún brote. Usa Rastreo en una región: mira también en sus vecinas.</p>'}</div>`;
-    caja.scrollTop = alto; $('#pestanas [data-panel=cartas]').textContent = 'Medidas';
-    for (const b of $$('.medida')) b.onclick = () => { const id = b.dataset.medida; orden.carta = orden.carta === id ? null : id; refrescar(`[data-medida="${id}"]`); };
+    caja.scrollTop = alto;
+    for (const b of $$('.nodo')) {
+      const usar = () => { const id = b.dataset.medida; if (!estadoHum(id).toca) return verInfo(b); orden.carta = orden.carta === id ? null : id; refrescar(`[data-medida="${id}"]`); };
+      b.onclick = usar; b.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); usar(); } };
+    }
+    const n = juega ? ids.filter(id => estadoHum(id).toca).length : 0;
+    $('#pestanas [data-panel=cartas]').innerHTML = `Árbol${n && !orden.carta ? ` <i class="aviso1">${n}<span class="oculto"> medidas a tu alcance</span></i>` : ''}`;
   }
 
   // ---------- Descripciones: al pasar el ratón, con el teclado o manteniendo pulsado ----------
@@ -392,6 +437,10 @@
       return `<h3>${x.nombre}</h3><p class="tenue">${PRINCIPIO[x.p][0]}, ${CUALIDAD[x.q].toLowerCase()}</p><p>${[efectos(x), x.texto].filter(Boolean).join('. ').replace(/(^|\. )(\p{L})/gu, (m, a, b) => a + b.toUpperCase())}.</p>
         ${virtud ? `<ul class="virtudes">${niveles({ [virtud]: 1 }, { [virtud]: 1 })}</ul>` : '<p class="tenue">Virtud oculta. La descubres al comprarla.</p>'}
         ${c.cartas[id] ? '' : `<p>Cuesta <b>${Motor.precio(e, 1, id)}</b>${Motor.afin(c.diseno, id) ? ', con 1 de rebaja por tu naturaleza' : ''}. ${abre.length ? `Lleva a ${abre.join(', ')}.` : ''}</p>`}<p><strong>${s.texto}.</strong></p>`;
+    }
+    if (que === 'med') {
+      const x = HUM[id], n = e.hum.cartas[id] || 0, abre = Object.keys(HUM).filter(y => HUM[y].tras.includes(id) && !Motor.dispone(e.hum, y)).map(y => HUM[y].nombre);
+      return `<h3>${x.nombre}</h3><p class="tenue">${RAMA[x.rama][0]}${x.max > 1 ? `, hecha ${n} de ${x.max} veces` : ''}</p><p>${x.texto}</p>${n < x.max ? `<p>Cuesta <b>${Motor.precio(e, 0, id)}</b>. Cada medida encarece las siguientes en ${K.subeHum}.${abre.length ? ` Lleva a ${abre.join(' y ')}.` : ''}</p>` : ''}<p><strong>${estadoHum(id).texto}.</strong></p>`;
     }
     const v = vistaMia();
     return {
@@ -661,7 +710,7 @@
   // ---------- Sonido ----------
   const pintarSonido = () => $$('.sonido').forEach(b => { b.textContent = Sonido.mudo ? 'Sonido: no' : 'Sonido: sí'; b.setAttribute('aria-pressed', !Sonido.mudo); });
   $$('.sonido').forEach(b => { b.onclick = () => { Sonido.silenciar(!Sonido.mudo); pintarSonido(); }; });
-  document.addEventListener('click', ev => { const b = ev.target.closest('button, .nodo'); if (b && !b.matches('.accion, .nodo, .medida, #destilar')) Sonido.tocar('toque'); }, true);
+  document.addEventListener('click', ev => { const b = ev.target.closest('button, .nodo'); if (b && !b.matches('.accion, .nodo, #destilar')) Sonido.tocar('toque'); }, true);
   pintarSonido();
 
   // ---------- Ayuda ----------
@@ -671,8 +720,13 @@
     <h3>Contra otra persona</h3>
     <p>Crea una sala y pasa el código. El reloj es de los dos: cualquiera puede pausar, la velocidad es la de quien vaya más despacio, y la semana acaba antes si los dos marcáis «listo». Si la otra persona se va, sigue un bot.</p>
     <h3>Si juegas con la Humanidad</h3>
-    <p>Ganas si la vacuna llega al 100 %. Rastrea para encontrar brotes, analiza matraces donde lo hayas detectado, elige una medida por semana y haz una acción. En vivo, a mitad de semana se hace pública tu acción; todavía puedes cambiarla.</p>
-    <p><strong>Ganas</strong> si haces colapsar regiones por valor de ${K.metas[1]} puntos. <strong>Pierdes</strong> si la vacuna llega antes al 100 %.</p>
+    <p>Ganas si la vacuna llega al 100 %. Rastrea para encontrar brotes, analiza matraces donde lo hayas detectado, pon en marcha una medida por semana y haz una acción. Tu árbol tiene tres ramas: detectar, contener y curar. Cada medida abre las siguientes y encarece un poco todas, así que no dará tiempo a tenerlo entero. En vivo, a mitad de semana se hace pública tu acción; todavía puedes cambiarla.</p>
+    <p><strong>Con el virus ganas</strong> si haces colapsar regiones por valor de ${K.metas[1]} puntos. <strong>Pierdes</strong> si la vacuna llega antes al 100 %.</p>
+    <p>Eso es <strong>Colapso</strong>. Hay otras dos formas de jugar:</p>
+    <ul class="puntos">
+      <li><strong>Pandemia total:</strong> el virus gana si las ${Motor.N} regiones están infectadas o caídas a la vez. La vacuna avanza algo más deprisa.</li>
+      <li><strong>Infinito:</strong> solo para el virus y en solitario. Al llegar a ${K.metas[1]} puntos el mundo se repone y vuelves con unos pocos infectados, pero conservas mutaciones, virtudes y esencia. La Humanidad conserva su árbol y la vacuna acelera en cada oleada. Cuenta hasta dónde aguantas.</li>
+    </ul>
     <h3>Antes de empezar</h3>
     <p>Diseña tu virus. La mutación con la que naces abarata otras cinco. Las tres del centro del árbol dan ventaja, y a cambio la vacuna sale con ${K.calor} puntos. Las ventajas cuestan puntos y los defectos los dan; cada punto que sobre son ${K.porSobrante} de esencia más al empezar.</p>
     <h3>La esencia</h3>

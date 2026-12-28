@@ -26,7 +26,7 @@
 .otro { grid-area: otro; margin: 0; padding: 0 clamp(18px, 4vw, 64px) 8px; background: #08090ad9; pointer-events: auto; }
 
 #inicio[data-bando="0"] .lado1, #inicio:not([data-bando="0"]) .lado0, #guardada:not([hidden]) + form .principal span.lado0, #guardada:not([hidden]) + form .principal span.lado1 { display: none; }
-.ajustes.iguales { grid-template-columns: 1fr 1fr; } .ajustes.iguales label { padding-block: 6px; }
+.ajustes.iguales { grid-template-columns: 1fr 1fr; } .dos { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; } .dos label { display: grid; gap: 3px; color: var(--tenue); font-size: 15px; } .dos select { width: 100%; min-width: 0; } #retoTexto { margin: 0; } .ajustes.iguales label { padding-block: 6px; }
 .portada h1 { font-size: clamp(34px, 4.1vw, 66px); white-space: nowrap; } .portada { gap: 12px; padding-block: 14px; } .ajustes { margin-top: 0; } .ajustes legend { margin-bottom: 4px; }
 #unir { display: grid; gap: 8px; pointer-events: auto; } #unir h2 { font-size: 16px; } #unir .junto { gap: 8px 10px; } #unir label { font-size: 15px; color: var(--tenue); } #unir input { width: 6.4em; min-width: 0; text-transform: uppercase; }
 

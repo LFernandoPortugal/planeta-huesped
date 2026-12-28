@@ -1,6 +1,6 @@
 // PROTOTIPO de alquimia (ver ../ALQUIMIA.md): copia de ../js/motor.js con mutaciones, virtudes y fusiones.
 // Reglas del juego. Funciones puras: (estado, órdenes) -> estado nuevo. Sin pantalla y sin red.
-// El azar (mazo humano y contagios entre regiones) sale de una semilla guardada en la partida: mismas órdenes, mismo resultado.
+// El azar (virtudes y contagios entre regiones) sale de una semilla guardada en la partida: mismas órdenes, mismo resultado.
 const Motor = (() => {
   const W = typeof MUNDO !== 'undefined' ? MUNDO : require('../js/mundo.js');
   const LL = typeof LLEGADA !== 'undefined' ? LLEGADA : require('./llegada.js'); // cómo llegó: vía y primer huésped
@@ -15,10 +15,11 @@ const Motor = (() => {
     dano: 26, sanidad: [0, 1, 0.85, 0.7], reposo: 3,     // estabilidad perdida por infectados x letalidad
     muerte: 0.02,
     visBase: 0.3, visL: 0.08, visS: 0.07, umbral: 0.02, curable: 0.05, esquivo: 0.08, gemelo: 0.3, llamativo: 0.1,  // detección
-    vacBase: [0, 3.1, 1.35, 1.35, 1.4], vacReg: 0.25, calor: 8,   // vacuna por semana; la base baja si hay varias cepas. calor: ventaja de la vacuna si naces caliente, que está en el centro del árbol
-    inicio: 12, porSobrante: 2, acciones: 3, recargo: 2, ingresoHum: 1, ayuda: 3,
+    vacBase: [0, 2.75, 1.35, 1.35, 1.4], vacReg: 0.25, calor: 8,   // vacuna por semana; la base baja si hay varias cepas. calor: ventaja de la vacuna si naces caliente, que está en el centro del árbol
+    subeHum: 1, mascara: 0.88, inicio: 12, porSobrante: 2, acciones: 3, recargo: 2, ingresoHum: 1, ayuda: 3,
     matraz: 0.01, pago: [0, 2, 4, 7],                    // infectados que hacen falta para que caiga una gota por semana, y lo que da destilar con 1, 2 o 3
     cuarentena: 0.5, brote: 1.6, letargo: 0.7,
+    vacTotal: 3.5, ola0: 0.8, ola: 0.3, reserva: 3, resto: 0.01,   // Pandemia total: su vacuna base. Infinito: ritmo de la vacuna en la primera oleada, cuánto acelera en cada una, y en cuántas regiones y con cuántos infectados vuelves
     metas: [0, 21, 14, 11, 9],                          // puntos de colapso para ganar según número de cepas
   };
 
@@ -98,6 +99,7 @@ const Motor = (() => {
     return a !== b && (x.p === y.p ? x.q !== y.q && OPUESTA[x.q] !== y.q : (x.q === y.q && (x.q === 'caliente' || x.q === 'frio')) || sigue(x, y) || sigue(y, x));
   })]));
   const natal = d => Object.keys(CEPA).find(id => CEPA[id].p === d.p && CEPA[id].q === d.q); // la mutación con la que naces
+  const dispone = (hum, id) => !HUM[id].tras.length || HUM[id].tras.some(x => hum.cartas[x]); // lo mismo, para la Humanidad
   const abierta = (c, id) => ARBOL[id].some(x => c.cartas[x]);
   const esencia = d => K.inicio - CEPA[natal(d)].coste + K.porSobrante * puntos(d); // nacer con una mutación cara deja menos para empezar
   const clase = (a, b) => OPUESTA[CEPA[a].q] === CEPA[b].q ? 'inestable' : CEPA[a].p === CEPA[b].p ? 'pura' : 'estable';
@@ -118,19 +120,20 @@ const Motor = (() => {
     return !!f && f.a !== f.b && [f.a, f.b].every(x => typeof x === 'string' && Object.hasOwn(CEPA, x) && c.cartas[x] && !c.fus.some(g => g.a === x || g.b === x))
       && c.fus.length < maxFus(c) && (!c.fus.length || etapa(e)) && c.saldo >= FUSION.coste;
   }
+  // El árbol de la Humanidad: `tras` son las medidas que abren esta; basta una, y sin ninguna está abierta desde el principio.
   const HUM = {
-    mascarillas: { nombre: 'Mascarillas', coste: 3, max: 2, texto: 'El contagio baja un 8 % en todo el mundo.' },
-    secuencia: { nombre: 'Secuenciación', coste: 5, max: 2, texto: 'La vacuna avanza 1 más cada semana.' },
-    ensayo: { nombre: 'Ensayo clínico', coste: 4, max: 3, texto: 'La vacuna avanza 7 ahora.' },
-    vigilancia: { nombre: 'Vigilancia', coste: 3, max: 1, rasgo: 'vigilancia', texto: 'Detectas brotes con la mitad de casos.' },
-    personal: { nombre: 'Personal sanitario', coste: 3, max: 3, texto: 'Todas las regiones en pie recuperan 8 de estabilidad.' },
-    antivirales: { nombre: 'Antivirales', coste: 4, max: 2, texto: 'Todas las cepas hacen 1 menos de letalidad.' },
-    cooperacion: { nombre: 'Cooperación', coste: 3, max: 2, texto: 'Recibes 1 más cada semana.' },
-    campana: { nombre: 'Campaña informativa', coste: 2, max: 1, rasgo: 'campana', texto: 'La cuarentena ya no resta estabilidad.' },
-    ayuda: { nombre: 'Ayuda humanitaria', coste: 3, max: 3, texto: 'Las 3 regiones en pie más dañadas recuperan 25 de estabilidad.' },
-    controles: { nombre: 'Controles sanitarios', coste: 3, max: 1, rasgo: 'controles', texto: 'Los virus viajan un 40 % menos.' },
-    muestras: { nombre: 'Banco de muestras', coste: 2, max: 1, rasgo: 'muestras', texto: 'La vacuna avanza 3 ahora.' },
-    anticuerpos: { nombre: 'Anticuerpos', coste: 4, max: 2, texto: 'La cepa con más puntos, o con más infectados si empatan, pierde el 25 % de sus infectados.' },
+    vigilancia: { nombre: 'Vigilancia', rama: 'detectar', tras: [], coste: 3, max: 1, rasgo: 'vigilancia', texto: 'Detectas brotes con la mitad de casos.' },
+    muestras: { nombre: 'Banco de muestras', rama: 'detectar', tras: ['vigilancia'], coste: 2, max: 1, rasgo: 'muestras', texto: 'La vacuna avanza 3 ahora.' },
+    cooperacion: { nombre: 'Cooperación', rama: 'detectar', tras: ['vigilancia'], coste: 3, max: 2, texto: 'Recibes 1 más cada semana.' },
+    secuencia: { nombre: 'Secuenciación', rama: 'detectar', tras: ['muestras', 'cooperacion'], coste: 6, max: 2, texto: 'La vacuna avanza 1 más cada semana.' },
+    mascarillas: { nombre: 'Mascarillas', rama: 'contener', tras: [], coste: 3, max: 2, texto: 'El contagio baja un 12 % en todo el mundo.' },
+    campana: { nombre: 'Campaña informativa', rama: 'contener', tras: ['mascarillas'], coste: 3, max: 1, rasgo: 'campana', texto: 'La cuarentena dura una semana más y ya no resta estabilidad.' },
+    ayuda: { nombre: 'Ayuda humanitaria', rama: 'contener', tras: ['mascarillas'], coste: 2, max: 3, texto: 'Las 3 regiones en pie más dañadas recuperan 25 de estabilidad.' },
+    controles: { nombre: 'Controles sanitarios', rama: 'contener', tras: ['campana', 'ayuda'], coste: 2, max: 1, rasgo: 'controles', texto: 'Los virus viajan un 40 % menos.' },
+    personal: { nombre: 'Personal sanitario', rama: 'curar', tras: [], coste: 2, max: 3, texto: 'Todas las regiones en pie recuperan 8 de estabilidad.' },
+    antivirales: { nombre: 'Antivirales', rama: 'curar', tras: ['personal'], coste: 3, max: 2, texto: 'Todas las cepas hacen 1 menos de letalidad.' },
+    anticuerpos: { nombre: 'Anticuerpos', rama: 'curar', tras: ['personal'], coste: 4, max: 2, texto: 'La cepa con más puntos, o con más infectados si empatan, pierde el 25 % de sus infectados.' },
+    ensayo: { nombre: 'Ensayo clínico', rama: 'curar', tras: ['antivirales', 'anticuerpos'], coste: 3, max: 4, texto: 'La vacuna avanza 7 ahora.' },
   };
   const ACCION = {
     brote: { lado: 'cepa', nombre: 'Supercontagio', coste: 1, texto: 'Contagio x1,6 esta semana en una región donde estés.' },
@@ -163,14 +166,19 @@ const Motor = (() => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
 
-  function nueva({ cepas, semilla, disenos = [] }) {
+  // Cómo se gana: 'colapso' (puntos), 'total' (todas las regiones a la vez) o 'infinito' (cada vez que llegas a los puntos empieza otra oleada).
+  const RETOS = ['colapso', 'total', 'infinito'];
+  const meta = e => e.reto === 'total' ? N : K.metas[e.cepas.length];
+  const avance = (e, k) => e.reto === 'total' ? e.reg.filter(r => r.caida >= 0 || r.inf[k] > 0).length : e.cepas[k].pts;
+
+  function nueva({ cepas, semilla, disenos = [], reto = 'colapso' }) {
     const ceros = () => Array(cepas).fill(0);
     const e = {
-      semana: 0, rng: semilla | 0, vacuna: 0, ganador: null, registro: [],
+      reto: RETOS.includes(reto) ? reto : 'colapso', ola: 1, semana: 0, rng: semilla | 0, vacuna: 0, ganador: null, registro: [],
       cepas: Array.from({ length: cepas }, (_, k) => ({ saldo: 0, c: 0, s: 0, l: 1, origen: -1, clima: '', pts: 0, total: 0, rasgos: {}, cartas: {}, visto: Array(N).fill(false), fus: [], don: {}, deuda: {}, polvo: 0, exaltadas: 0, diseno: limpiar(disenos[k]) })),
       hum: { saldo: 3 + cepas, contagio: 1, invest: 0, antiviral: 0, renta: 0, rasgos: {}, cartas: {} },
       reg: W.regiones.map(() => ({ s: 1, m: 0, inm: 0, est: 100, caida: -1, det: false, sabido: [0, 0], cuar: 0, cierre: 0, hosp: 0, oculto: 0, inf: ceros(), sev: ceros(), dano: ceros(), presion: ceros(), ferm: ceros(), jugo: ceros() })),
-      mazos: { cepa: [], hum: [] }, oferta: { cepa: [], hum: [] },
+      oferta: { cepa: Object.keys(CEPA), hum: Object.keys(HUM) },
     };
     for (const c of e.cepas) {
       const n = natal(c.diseno); c.saldo = esencia(c.diseno); c.cartas[n] = 1; mutar(c, CEPA[n]);
@@ -183,8 +191,6 @@ const Motor = (() => {
     const ids = Object.keys(CEPA), seis = baraja(Object.keys(VIRTUD)).slice(0, FUSION.virtudes), virtudes = baraja([...seis, ...seis]);
     e.cielo = Object.fromEntries(ids.map((id, i) => [id, virtudes[i]]));
     e.pistas = baraja(ids.slice()).slice(0, FUSION.pistas);
-    e.oferta.cepa = ids;
-    repartir(e);
     return e;
   }
 
@@ -193,31 +199,13 @@ const Motor = (() => {
     cepas: e.cepas.map(c => ({ ...c, rasgos: { ...c.rasgos }, cartas: { ...c.cartas }, visto: c.visto.slice(), fus: c.fus.slice(), don: { ...c.don }, deuda: { ...c.deuda } })),
     hum: { ...e.hum, rasgos: { ...e.hum.rasgos }, cartas: { ...e.hum.cartas } },
     reg: e.reg.map(r => ({ ...r, inf: r.inf.slice(), sev: r.sev.slice(), dano: r.dano.slice(), presion: r.presion.slice(), ferm: r.ferm.slice(), jugo: r.jugo.slice() })),
-    mazos: { cepa: e.mazos.cepa.slice(), hum: e.mazos.hum.slice() },
-    oferta: { cepa: e.oferta.cepa.slice(), hum: e.oferta.hum.slice() },
   });
-
-  // Mazo sin reposición: cada carta sale una vez antes de que se repita ninguna.
-  function repartir(e) {
-    for (const lado of ['hum']) {
-      const mazo = e.mazos[lado], mano = [];
-      const todas = Object.keys(HUM);
-      while (mano.length < 3) {
-        if (!mazo.length) {
-          mazo.push(...todas.filter(c => !mano.includes(c)));
-          for (let i = mazo.length - 1; i > 0; i--) { const j = Math.floor(azar(e) * (i + 1)); [mazo[i], mazo[j]] = [mazo[j], mazo[i]]; }
-        }
-        mano.push(mazo.pop());
-      }
-      e.oferta[lado] = mano;
-    }
-  }
 
   // Asiento 0 = Humanidad, 1..n = cepas.
   const quien = (e, asiento) => asiento === 0 ? e.hum : e.cepas[asiento - 1];
   const cartasDe = asiento => asiento === 0 ? HUM : CEPA;
   const precio = (e, asiento, id) => {
-    if (!asiento) return HUM[id].coste;
+    if (!asiento) return HUM[id].coste + Math.floor(K.subeHum * suma(Object.values(e.hum.cartas))); // cada medida encarece las siguientes
     const c = e.cepas[asiento - 1];
     return Math.max(1, CEPA[id].coste + Math.floor(FUSION.sube * Object.keys(c.cartas).length) + tiene(c, 'costoso') - afin(c.diseno, id));
   };
@@ -227,7 +215,7 @@ const Motor = (() => {
 
   function puedeCarta(e, asiento, id) {
     const j = quien(e, asiento), c = cartasDe(asiento)[id];
-    return !!c && e.oferta[asiento === 0 ? 'hum' : 'cepa'].includes(id) && (j.cartas[id] || 0) < c.max && j.saldo >= precio(e, asiento, id) && cabe(e, asiento, id) && (!asiento || abierta(e.cepas[asiento - 1], id));
+    return !!c && e.oferta[asiento === 0 ? 'hum' : 'cepa'].includes(id) && (j.cartas[id] || 0) < c.max && j.saldo >= precio(e, asiento, id) && cabe(e, asiento, id) && (asiento ? abierta(e.cepas[asiento - 1], id) : dispone(e.hum, id));
   }
   // El matraz. Cada semana cae una gota donde haya infectados de sobra, hasta 3. La cepa destila uno por semana; la Humanidad analiza uno donde ya la detectó.
   const gotas = (e, k, r) => Math.floor(e.reg[r].jugo[k]);
@@ -335,7 +323,7 @@ const Motor = (() => {
     if (asiento > 0) return mutar(j, c);
     if (c.rasgo) j.rasgos[c.rasgo] = true;
     const enPie = e.reg.filter(r => r.caida < 0);
-    if (id === 'mascarillas') j.contagio *= 0.92;
+    if (id === 'mascarillas') j.contagio *= K.mascara;
     if (id === 'secuencia') j.invest += 1;
     if (id === 'ensayo') e.vacuna += 7;
     if (id === 'muestras') e.vacuna += 3;
@@ -358,6 +346,20 @@ const Motor = (() => {
     llegar(e, k, r, W.regiones[r].brote * partes.reduce((t, x) => t * (x.brote || 1), 1), -1);
     reg.jugo[k] = Math.min(3, reg.jugo[k] + da('gotas'));
     if (partes.some(x => x.salta)) { const v = vecinos[r].slice().sort((a, b) => prende(e, k, b.r).p - prende(e, k, a.r).p)[0]; if (v) llegar(e, k, v.r, K.salto, r); }
+  }
+
+  // Infinito: pasan los años, el mundo se repone y tu virus vuelve desde sus reservas. Los dos bandos conservan lo aprendido.
+  function nuevaOla(e, k) {
+    const quedan = e.reg.map((r, i) => i).sort((a, b) => e.reg[b].inf[k] - e.reg[a].inf[k]).slice(0, K.reserva).filter(i => e.reg[i].inf[k] > 0);
+    if (!quedan.length) quedan.push(e.cepas[k].origen);
+    e.reg.forEach((r, i) => {
+      const x = quedan.includes(i) ? K.resto : 0;
+      Object.assign(r, { s: 1 - x, m: 0, inm: 0, est: 100, caida: -1, det: false, sabido: [0, 0], cuar: 0, cierre: 0, hosp: 0, oculto: 0 });
+      for (const a of [r.inf, r.sev, r.dano, r.presion, r.ferm, r.jugo]) a.fill(0);
+      r.inf[k] = x; r.sev[k] = x ? e.cepas[k].l : 0;
+    });
+    Object.assign(e.cepas[k], { pts: 0, visto: e.reg.map((_, i) => quedan.includes(i)) });
+    e.ola++; e.vacuna = 0; e.registro.push({ t: 'ola', n: e.ola });
   }
 
   const lider = e => e.cepas.map((c, k) => k).sort((a, b) => e.cepas[b].pts - e.cepas[a].pts || e.cepas[b].total - e.cepas[a].total)[0];
@@ -399,7 +401,7 @@ const Motor = (() => {
       const reg = e.reg[r];
       e.hum.saldo -= ACCION[tipo].coste;
       if (tipo === 'rastreo') for (const x of [r, ...vecinos[r].map(v => v.r)]) rastreadas.add(x);
-      if (tipo === 'cuarentena') { reg.cuar = 2; if (!e.hum.rasgos.campana) reg.est -= 5; }
+      if (tipo === 'cuarentena') { reg.cuar = e.hum.rasgos.campana ? 3 : 2; if (!e.hum.rasgos.campana) reg.est -= 5; }
       if (tipo === 'cierre') reg.cierre = 5;
       if (tipo === 'hospital') { reg.hosp = 3; reg.est = Math.min(100, reg.est + 15); }
       e.registro.push({ t: 'medida', tipo, r });
@@ -498,17 +500,17 @@ const Motor = (() => {
 
     // 7. Vacuna, 8. ingresos y 9. victoria.
     const lenta = Math.max(0.5, 1 - V.retraso * Math.max(...e.cepas.map(c => c.don.parasito || 0)));
-    e.vacuna = Math.min(100, e.vacuna + (K.vacBase[n] + K.vacReg * detectadas + extra + e.hum.invest) * lenta);
+    e.vacuna = Math.min(100, e.vacuna + ((e.reto === 'total' ? K.vacTotal : K.vacBase[n]) + K.vacReg * detectadas + extra + e.hum.invest) * lenta * (e.reto === 'infinito' ? K.ola0 + K.ola * (e.ola - 1) : 1));
     for (const c of e.cepas) { const x = Math.floor(c.polvo / V.transmuta); c.polvo -= x * V.transmuta; c.saldo += x; }
     e.hum.saldo += K.ingresoHum * n + e.hum.renta;
-    const meta = K.metas[n], max = Math.max(...e.cepas.map(c => c.pts));
-    if (max >= meta) {
-      const empatadas = e.cepas.map((c, k) => k).filter(k => e.cepas[k].pts === max);
+    const logros = e.cepas.map((c, k) => avance(e, k)), max = Math.max(...logros);
+    if (max >= meta(e) && e.reto === 'infinito') nuevaOla(e, logros.indexOf(max));
+    else if (max >= meta(e)) {
+      const empatadas = e.cepas.map((c, k) => k).filter(k => logros[k] === max);
       const mejor = Math.max(...empatadas.map(k => e.cepas[k].total));
       e.ganador = empatadas.filter(k => e.cepas[k].total === mejor).map(k => k + 1);
     } else if (e.vacuna >= 100) e.ganador = [0];
     e.semana++;
-    repartir(e);
     return e;
   }
 
@@ -516,7 +518,7 @@ const Motor = (() => {
   function vista(e, asiento) {
     if (e.ganador) return e;
     const v = clonar(e), detectada = k => e.reg.some(r => r.det && r.inf[k] > 0);
-    v.registro = e.registro; v.rng = 0; v.prever = true; v.mazos = { cepa: [], hum: [] }; // nadie sabe qué cartas vendrán
+    v.registro = e.registro; v.rng = 0; v.prever = true;
     const sabe = asiento ? e.cepas[asiento - 1].cartas : {};
     v.cielo = Object.fromEntries(Object.entries(e.cielo).map(([id, x]) => [id, sabe[id] || e.pistas.includes(id) ? x : null]));
     if (asiento) return v;
@@ -533,6 +535,6 @@ const Motor = (() => {
     return v;
   }
 
-  return { prende, viajeros, ARBOL, natal, abierta, esencia, gotas, puedeMatraz, recargo, RASGO, TOPE, puntos, cabeRasgo, limpiar, tiene, afin, gemela, maxFus, precioExaltar, puedeExaltar, precio, cabe, V, VIRTUD, FUSION, clase, fundir, etapa, puedeFusion, K, CEPA, HUM, ACCION, N, W, vecinos, nueva, resolver, validar, puedeCarta, puedeAccion, maxAcciones, fuerza, visibilidad, letalidadEfectiva, vista, lider, quien, cartasDe, clonar, suma, azar };
+  return { RETOS, meta, avance, prende, viajeros, ARBOL, natal, abierta, dispone, esencia, gotas, puedeMatraz, recargo, RASGO, TOPE, puntos, cabeRasgo, limpiar, tiene, afin, gemela, maxFus, precioExaltar, puedeExaltar, precio, cabe, V, VIRTUD, FUSION, clase, fundir, etapa, puedeFusion, K, CEPA, HUM, ACCION, N, W, vecinos, nueva, resolver, validar, puedeCarta, puedeAccion, maxAcciones, fuerza, visibilidad, letalidadEfectiva, vista, lider, quien, cartasDe, clonar, suma, azar };
 })();
 if (typeof module !== 'undefined') module.exports = Motor;

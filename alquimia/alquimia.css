@@ -74,8 +74,9 @@ button[aria-pressed=true] .gota { fill: #a82a0c; }
 
 /* Humanidad: el blanco es suyo */
 .gota.blanca { fill: #fff; } button[aria-pressed=true] .gota.blanca { fill: #000; } .recurso.mio0 { background: #ffffff24; outline: 1px solid #ffffff80; } .recurso.mio0 b { font-size: 25px; }
-.medidas { overflow: auto; padding: 4px 24px 12px; display: grid; gap: 10px; align-content: start; } .medidas h3 { font-size: 22px; } .medidas > p { color: var(--tenue); }
-.medida { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; padding: 14px 16px; text-align: left; } .medida b { font-size: 18px; } .medida small { grid-column: 1 / -1; font-size: 15px; } .medida[aria-pressed=true] { background: var(--mate); color: var(--negro); }
+.nodo.detectar, .rotulo.detectar { --r: var(--mercurio); } .nodo.contener, .rotulo.contener { --r: var(--sal); } .nodo.curar, .rotulo.curar { --r: #8fe0a6; }
+.nodo.mia.mas .aura { stroke: var(--r); stroke-width: 2; animation: late 2.2s ease-out infinite; } .nodo.mia .precio { stroke: var(--r); } #arbol .nodo.mia .num { fill: #fff; }
+.hum .rama.viva { stroke: #fff; } circle.centro { fill: #fff; } path.centro { fill: none; stroke: #14171a; stroke-width: 1.8; }
 
 /* Contagios y anuncios: se ven encima de todo y no estorban al toque */
 #contagio { position: fixed; inset: 0; z-index: 6; pointer-events: none; display: grid; align-items: start; padding-top: 19vh; animation: pasa 2.45s ease both; } #contagio[hidden] { display: none; }
@@ -102,7 +103,7 @@ button[aria-pressed=true] .gota { fill: #a82a0c; }
   #partida > #region, #partida > #cepa { border-radius: 0; background: #121417; backdrop-filter: none; }
   #partida > #cartas { grid-area: 2 / 1 / 4 / 2; height: auto; grid-template-columns: minmax(0, 1fr); padding: 8px 10px; overflow: auto; align-content: start; background: #17191b; }
   #partida[data-panel=cartas] > #cartas { display: flex; flex-direction: column; justify-content: flex-start; } #cartas > * { flex: none; } #arbol { display: block; } #arbol svg { display: block; height: auto; max-height: 660px; } #crisol { overflow: visible; }
-  #region > .matraz { order: 1; } .medidas { overflow: visible; padding: 4px 6px; }
+  #region > .matraz { order: 1; }
   #franja .resumen { flex: 1 1 100%; justify-content: flex-start; flex-wrap: nowrap; } .paso { flex: 1 1 0; min-height: 40px; padding: 3px 6px; font-size: 13.5px; }
   .recurso { padding: 2px 9px; font-size: 13.5px; } .recurso b, .recurso.mio1 b { font-size: 19px; }
 }
@@ -114,3 +115,4 @@ button[aria-pressed=true] .gota { fill: #a82a0c; }
   .recurso span, #franja .resumen { display: none; } #franja .recurso { flex: none; } #franja .principal { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media (max-width: 620px) { .mandos { gap: 5px; } .mandos button { padding-inline: 8px; font-size: 14px; white-space: nowrap; } }
