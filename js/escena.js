@@ -6,6 +6,16 @@ const Escena = (() => {
   const aRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 
+  const FIJA = new URL('virus.webp', document.currentScript.src).href; // el virus quieto, para cuando no hay WebGL
+
+  // Si el navegador pierde la gráfica y no la devuelve, ese lienzo ya no sirve: se cambia por otro igual hasta que uno funcione.
+  function revivir(lienzo, perdido, cambiar) {
+    lienzo.addEventListener('webglcontextlost', ev => {
+      ev.preventDefault();
+      setTimeout(function otra() { if (perdido() && (document.hidden || !cambiar())) setTimeout(otra, 4000); }, 1500);
+    });
+  }
+
   const COMUN = `#version 300 es
 precision highp float;
 uniform vec2 uRes, uCen, uCam; uniform float uRad, uEsc, uPlano, uSub, uT;
@@ -117,7 +127,8 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
 
   // ---------- Globo ----------
   function globo(lienzo, ventana) {
-    const gl = lienzo.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
+    const contexto = l => l.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
+    let gl = contexto(lienzo);
     const cam = { lon: -0.4, lat: 0.32, zoom: 1, plano: 0 }, meta = { ...cam };
     const uReg = new Float32Array(NR * 4), uMez = new Float32Array(NR * 4), uMar = new Float32Array(NR * 2);
     let ini = null, fin = null, tAnim = -9, durAnim = 1, arcos = [], sel = -1, giro = false, alDibujar = () => {}, g = {};
@@ -144,8 +155,11 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
       };
     };
     let G = gl && crear();
-    lienzo.addEventListener('webglcontextlost', ev => ev.preventDefault());
-    lienzo.addEventListener('webglcontextrestored', () => { G = crear(); subirArcos(); });
+    const rehacer = () => { G = crear(); subirArcos(); };
+    function cambiar() {
+      const otro = lienzo.cloneNode(), c = contexto(otro); if (!c) return false;
+      lienzo.replaceWith(otro); lienzo = otro; gl = c; rehacer(); escuchar(); return true;
+    }
 
     function medir() {
       const dpr = Math.min(devicePixelRatio || 1, 2), w = lienzo.clientWidth, h = lienzo.clientHeight, v = ventana.getBoundingClientRect(), b = lienzo.getBoundingClientRect();
@@ -246,17 +260,21 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
 
     // Arrastrar gira, la rueda o el pellizco acercan, un toque selecciona.
     const dedos = new Map(); let movido = 0, pellizco = 0, alTocar = () => {};
-    lienzo.addEventListener('pointerdown', ev => { dedos.set(ev.pointerId, [ev.clientX, ev.clientY]); movido = 0; pellizco = 0; lienzo.setPointerCapture(ev.pointerId); giro = false; });
-    lienzo.addEventListener('pointermove', ev => {
-      const p = dedos.get(ev.pointerId); if (!p) return;
-      const dx = ev.clientX - p[0], dy = ev.clientY - p[1]; dedos.set(ev.pointerId, [ev.clientX, ev.clientY]); movido += Math.abs(dx) + Math.abs(dy);
-      if (dedos.size === 2) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pellizco) acercar(d / pellizco); pellizco = d; return; }
-      const e = cam.plano > 0.5 ? g.esc : g.rad; meta.lon -= dx / e; meta.lat = Math.max(-1.3, Math.min(1.3, meta.lat + dy / e));
-    });
     const soltar = ev => { if (!dedos.delete(ev.pointerId)) return; if (ev.type === 'pointerup' && movido < 8 && !dedos.size) { const b = lienzo.getBoundingClientRect(), r = regionEn(ev.clientX - b.left, ev.clientY - b.top); alTocar(r); } };
-    lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
     const acercar = f => { meta.zoom = Math.max(1, Math.min(4, meta.zoom * f)); };
-    lienzo.addEventListener('wheel', ev => { ev.preventDefault(); acercar(Math.exp(-ev.deltaY * 0.0012)); }, { passive: false });
+    function escuchar() {
+      revivir(lienzo, () => gl.isContextLost(), cambiar); lienzo.addEventListener('webglcontextrestored', rehacer);
+      lienzo.addEventListener('pointerdown', ev => { dedos.set(ev.pointerId, [ev.clientX, ev.clientY]); movido = 0; pellizco = 0; lienzo.setPointerCapture(ev.pointerId); giro = false; });
+      lienzo.addEventListener('pointermove', ev => {
+        const p = dedos.get(ev.pointerId); if (!p) return;
+        const dx = ev.clientX - p[0], dy = ev.clientY - p[1]; dedos.set(ev.pointerId, [ev.clientX, ev.clientY]); movido += Math.abs(dx) + Math.abs(dy);
+        if (dedos.size === 2) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pellizco) acercar(d / pellizco); pellizco = d; return; }
+        const e = cam.plano > 0.5 ? g.esc : g.rad; meta.lon -= dx / e; meta.lat = Math.max(-1.3, Math.min(1.3, meta.lat + dy / e));
+      });
+      lienzo.addEventListener('pointerup', soltar); lienzo.addEventListener('pointercancel', soltar);
+      lienzo.addEventListener('wheel', ev => { ev.preventDefault(); acercar(Math.exp(-ev.deltaY * 0.0012)); }, { passive: false });
+    }
+    escuchar();
 
     medir(); requestAnimationFrame(cuadro);
     return {
@@ -308,20 +326,28 @@ void main(){
   o=vec4(col,alfa);}`;
 
   function virus(lienzo) {
-    const gl = lienzo.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
+    const contexto = l => l.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
+    const fija = si => { lienzo.style.background = si ? `url("${FIJA}") center / contain no-repeat` : ''; }; // shortcut: siempre coral y con la misma forma; si importa, una imagen por cepa
+    let gl = contexto(lienzo);
     const v = { c: 0.2, s: 0.2, l: 0.1, col: aRGB(COLORES[0]) }, m = { ...v };
-    if (!gl) return { forma() {} };
+    if (!gl) { fija(true); return { forma() {} }; }
     let p, tri;
     const crear = () => { p = programa(gl, ESFERA_V, VIRUS_F); tri = malla(gl, p, new Float32Array([-1, -1, 3, -1, -1, 3]), [['aP', 2]]); };
-    crear();
-    lienzo.addEventListener('webglcontextlost', ev => ev.preventDefault());
-    lienzo.addEventListener('webglcontextrestored', crear);
-    let previo = 0;
+    function cambiar() {
+      const otro = lienzo.cloneNode(), c = contexto(otro); // un lienzo perdido no enseña ni su fondo: se cambia aunque no haya gráfica
+      lienzo.replaceWith(otro); lienzo = otro; fija(!c);
+      if (c) { gl = c; crear(); escuchar(); } return !!c;
+    }
+    function escuchar() { revivir(lienzo, () => gl.isContextLost(), cambiar); lienzo.addEventListener('webglcontextrestored', crear); }
+    crear(); escuchar();
+    let previo = 0, ultimo = 0, lento = 17, tope = 460;
     function cuadro(ms) {
       requestAnimationFrame(cuadro);
+      if (ms - ultimo < 1000) lento += (ms - ultimo - lento) * 0.08; ultimo = ms; // más de un segundo es una pestaña que vuelve, no un equipo lento
+      if (lento > 45 && tope > 180) { tope *= 0.75; lento = 17; } // dibuja menos píxeles: forzar una gráfica floja acaba en que el navegador la corta
       if (document.hidden || !lienzo.clientWidth || ms - previo < 30 || gl.isContextLost()) return;
       previo = ms;
-      const lado = Math.min(460, Math.round(lienzo.clientWidth * Math.min(devicePixelRatio || 1, 1.5))), alto = Math.round(lado * lienzo.clientHeight / lienzo.clientWidth);
+      const lado = Math.min(Math.round(tope), Math.round(lienzo.clientWidth * Math.min(devicePixelRatio || 1, 1.5))), alto = Math.round(lado * lienzo.clientHeight / lienzo.clientWidth);
       if (lienzo.width !== lado || lienzo.height !== alto) { lienzo.width = lado; lienzo.height = alto; }
       for (const x of ['c', 's', 'l']) v[x] += (m[x] - v[x]) * 0.09;
       v.col = v.col.map((x, i) => x + (m.col[i] - x) * 0.12);
