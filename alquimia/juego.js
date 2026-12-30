@@ -66,7 +66,7 @@
   const CLAVE = 'planeta-huesped-alquimia', VERSION = 8;
   function guardar() {
     if (papel !== 'solo' || nivel) return; // un nivel no pisa la partida guardada
-    try { localStorage.setItem(CLAVE, JSON.stringify({ v: VERSION, e, previo, semilla, asientos, torpeza, modo, vel, nombre: NOMBRE[1] })); guardado = true; } catch { guardado = false; } // sin permiso o sin espacio se juega igual
+    try { localStorage.setItem(CLAVE, JSON.stringify({ v: VERSION, e, previo, semilla, asientos, torpeza, modo, vel, nombre: NOMBRE[1], diario })); guardado = true; } catch { guardado = false; } // sin permiso o sin espacio se juega igual
   }
   function borrar() { guardado = false; if (papel === 'solo') try { localStorage.removeItem(CLAVE); } catch { /* nada que borrar */ } }
   function leer() {
@@ -76,7 +76,7 @@
     const g = leer(); if (!g) return portada();
     try {
       ({ semilla, asientos, torpeza, modo, vel } = g); reto = g.e.reto; NOMBRE[1] = limpiarNombre(g.nombre);
-      aPartida(); ({ e, previo } = g); pausa = modo === 'vivo'; semana(); // al volver, el tiempo espera
+      aPartida(); ({ e, previo } = g); diario = Array.isArray(g.diario) ? g.diario : []; pausa = modo === 'vivo'; semana(); // al volver, el tiempo espera
     } catch { borrar(); portada(); }
   }
   $('#continuar').onclick = continuar;
@@ -98,7 +98,7 @@
     document.body.dataset.fase = 'partida'; $('#inicio').hidden = true; $('#partida').hidden = false;
     const dibujo = $('#virus'); // en una revancha ya está dentro de #cepa
     $('#cepa').innerHTML = '<div id="avatar"></div><div id="ficha"></div><div id="cronica" tabindex="0" aria-label="Qué pasó"></div>';
-    $('#avatar').append(dibujo); globo.ventana($('#mundo')); globo.girar(false); trafico.limpiar(); callar(); pausa = false; previo = null; elegir(-1); panel('region');
+    $('#avatar').append(dibujo); globo.ventana($('#mundo')); globo.girar(false); trafico.limpiar(); callar(); diario = []; pausa = false; previo = null; elegir(-1); panel('region');
   }
 
   // ---------- Aprender a jugar ----------
@@ -136,14 +136,16 @@
     $$('.aqui').forEach(b => b.classList.remove('aqui'));
     if (!nivel || yo < 0 || !$('#ahora')) return;
     let [texto, donde] = Niveles.lista[nivel - 1].paso({ e: vistaMia(), orden, sel, hecho, consejo, saldo: saldo(), toca: id => !!estado(id).toca && !e.cepas[0].cartas[id] });
+    const leyendo = viendo() || mensajes.length > 0; if (leyendo) [texto, donde] = ['Lee lo que ha pasado. Cuando acabes, ciérralo.', '#mensajeCierra'];
     const enArbol = $('#partida').dataset.panel === 'cartas', pideArbol = typeof donde === 'string' && donde.startsWith('[data-mut');
-    if (donde !== null && donde !== '#confirmar' && enArbol !== pideArbol) { texto = pideArbol ? 'Abre el <b>Árbol</b>: ahí mejoras tu virus.' : 'Vuelve al <b>Mapa</b>.'; donde = `#pestanas [data-panel=${pideArbol ? 'cartas' : 'region'}]`; }
+    if (!leyendo && donde !== null && donde !== '#confirmar' && enArbol !== pideArbol) { texto = pideArbol ? 'Abre el <b>Árbol</b>: ahí mejoras tu virus.' : 'Vuelve al <b>Mapa</b>.'; donde = `#pestanas [data-panel=${pideArbol ? 'cartas' : 'region'}]`; }
     const el = typeof donde === 'number' ? marcas[donde] : donde && $(donde);
     if (el) el.classList.add('aqui');
     $('#ahora').innerHTML = texto;
+    if (el && el.closest('#region, #cartas')) el.scrollIntoView({ block: 'nearest' }); // siempre: repintar el panel puede haberlo dejado fuera
     const clave = texto + donde; if (clave === tocaba) return; tocaba = clave; // solo al cambiar: ni marear el globo ni repetir en voz alta
     $('#voz').textContent = $('#ahora').textContent;
-    if (typeof donde === 'number') globo.mirar(...W.regiones[donde].centro); else if (el && el.closest('#region, #cartas')) el.scrollIntoView({ block: 'nearest' });
+    if (typeof donde === 'number') globo.mirar(...W.regiones[donde].centro);
   }
   // Avisos de la partida normal. Paran el reloj porque son una ventana; en línea no salen, hay alguien esperando.
   function avisosDeSemana(v) {
@@ -226,14 +228,10 @@
     callar();
     const luego = (f, s) => pendientes.push(setTimeout(f, s * 1000)), mira = x => { if (!enVivo() && $('#vistaPlana').getAttribute('aria-pressed') !== 'true') globo.mirar(...trafico.medio(x.desde, x.r)); }; // en vivo el mapa no se mueve solo
     for (const x of v.registro) if (x.t === 'llega' && x.desde >= 0 && x.d === undefined) { trafico.viaje(x.desde, x.r, x.k, 0); mira(x); } // saltos
-    const todos = v.registro.filter(x => x.d !== undefined && x.desde >= 0), caben = e.ganador ? 1 : enVivo() ? Math.max(1, Math.min(6, Math.floor(SEGUNDOS / ritmo() / 2.6))) : 3;
+    const todos = v.registro.filter(x => x.d !== undefined && x.desde >= 0), caben = e.ganador || (enVivo() && ritmo() > 1) ? 1 : 2; // el resto se ve en el mapa y queda en Mensajes
     const vistos = todos.slice().sort((a, b) => (b.t === 'llega') - (a.t === 'llega') || b.p - a.p).slice(0, caben); // primero lo que prende y lo que estuvo cerca
-    let n = 0;
-    for (const x of todos) {
-      const conAviso = vistos.includes(x), s = conAviso ? 0.2 + 2.5 * n++ : Math.random() * 4;
-      luego(() => { trafico.viaje(x.desde, x.r, x.k, 0, x.t === 'llega'); if (conAviso) { mira(x); avisar(x); } }, s);
-    }
-    if (n) luego(() => { $('#contagio').hidden = true; }, 0.2 + 2.5 * n);
+    const parte = x => trafico.viaje(x.desde, x.r, x.k, 0, x.t === 'llega');
+    for (const x of todos) if (vistos.includes(x)) mensajes.push(() => { parte(x); mira(x); avisar(x); }); else luego(() => parte(x), Math.random() * 4);
     for (const x of v.registro) {
       if (x.t === 'destila') trafico.gota(x.r, '#esencia', x.k, x.n); if (x.t === 'analiza') trafico.gota(x.r, '#muestras', -1, x.n);
       if (x.t === 'detecta' || x.t === 'colapsa' || x.t === 'bloqueado') trafico.onda(x.r, x.t);
@@ -284,6 +282,7 @@
     };
     const orden = Object.keys(texto), hechos = v.registro.slice().sort((a, b) => orden.indexOf(a.t) - orden.indexOf(b.t)).map(x => texto[x.t](x));
     if (previo && e.semana > 1 && previo.ola === e.ola) { const d = e.vacuna - previo.vacuna; hechos.push(`La vacuna ${d >= 0 ? 'avanza' : 'retrocede'} ${num(Math.abs(d), 1)} puntos.`); }
+    hoja(Math.max(0, e.semana - 1)).hechos = hechos;
     $('#cronica').innerHTML = hechos.length ? `<h4>${e.semana > 1 ? 'Semana ' + (e.semana - 1) : 'Origen'}</h4><ul>${hechos.map(h => `<li>${h}</li>`).join('')}</ul>` : '';
     $('#voz').textContent = v.registro.filter(x => x.t !== 'falla').map(x => texto[x.t](x).replace(/<[^>]+>/g, '')).join(' ');
   }
@@ -351,14 +350,17 @@
   const conFoco = f => { const foco = enfocado(); f(); if (foco && $(foco)) $(foco).focus({ preventScroll: true }); };
   function tiempo(v, p) { vel = v; pausa = p; conFoco(pintarFranja); mandar(true); }
   function pintarReloj() {
-    $('#corre').style.transform = `scaleX(${dia})`; $('#dia').textContent = pausa ? 'en pausa' : DIAS[Math.min(6, Math.floor(dia * 7))] + (ritmo() < vel ? `, ×${ritmo()}` : '') + (suya.listo ? ', rival listo' : '');
+    $('#corre').style.transform = `scaleX(${dia})`; $('#dia').textContent = pausa || parado() ? 'en pausa' : DIAS[Math.min(6, Math.floor(dia * 7))] + (ritmo() < vel ? `, ×${ritmo()}` : '') + (suya.listo ? ', rival listo' : '');
   }
   function anunciar() { // la Humanidad hace pública una medida antes de que entre en vigor: queda media semana para reaccionar
     const a = asientos[0] === 'bot' ? plan.acciones[0] : asientos[0] === 'local' ? orden.acciones[0] : Motor.validar(e, 0, (recibida[0] || {}).orden).acciones[0];
     if (local()) return mostrarAnuncio(a || {});
     anunciada = {}; if (a && papel === 'anfitrion') { Red.enviar({ t: 'anuncio', tipo: a.tipo, r: a.r }, rival); cartel(`Se ha hecho público: ${ACCION[a.tipo].nombre} en ${lugar(a.r)}`); }
   }
-  function cartel(t) { $('#anuncio').textContent = t; $('#anuncio').className = 've'; Sonido.tocar('alerta'); pendientes.push(setTimeout(() => { $('#anuncio').className = ''; }, 4500)); }
+  function cartel(t) {
+    apuntar(e.semana, t); $('#voz').textContent = t;
+    mensajes.push(() => { ensenar('texto', `<p class="ruta">${t}</p>`); Sonido.tocar('alerta'); });
+  }
   function mostrarAnuncio(a) {
     anunciada = a;
     if (!anunciada.tipo) return;
@@ -371,7 +373,7 @@
     if (!enVivo() || (solo && (document.hidden || $('dialog[open]')))) return;
     const bot = asientos.indexOf('bot'); if (bot >= 0 && !plan) plan = Bots.decidir(e, bot, { torpeza });
     if (papel === 'anfitrion' && t - aviso > 500) { aviso = t; mandar(true); }
-    if (pausa) return;
+    if (pausa || parado()) return;
     dia = Math.min(1, dia + dt * ritmo() / SEGUNDOS); pintarReloj();
     if (papel === 'invitado') return;
     if (!anunciada && dia > 0.45) anunciar();
@@ -388,15 +390,56 @@
   const MEDIO = { a: 'por aire', m: 'por mar', t: 'por tierra' };
   const CAUSA = { frontera: 'Frontera cerrada', sanidad: 'Sanidad alta', clima: 'Clima distinto', sigilo: 'Poco sigilo', cuarentena: 'Cuarentena', controles: 'Controles sanitarios', suerte: 'Hubo mala suerte' };
   let pendientes = [];
-  function callar() { pendientes.forEach(clearTimeout); pendientes = []; $('#contagio').hidden = true; $('#anuncio').className = ''; }
+  function callar() { pendientes.forEach(clearTimeout); pendientes = []; mensajes = []; $('#contagio').hidden = true; } // sin quitar(): la guía se mira después de pintar
+
+  // ---------- Mensajes grandes: salen de uno en uno, con cuenta atrás y botón de cierre ----------
+  // En solitario el tiempo se para mientras hay uno. En línea no: hay alguien esperando.
+  const LEER = 6;
+  let mensajes = [], resta = 0, calma = false;
+  const viendo = () => !$('#contagio').hidden, parado = () => papel === 'solo' && (viendo() || mensajes.length > 0);
+  function ensenar(clase, html) {
+    const caja = $('#contagio'); caja.hidden = true; void caja.offsetWidth; // para que la animación empiece de nuevo
+    caja.className = clase; resta = LEER; calma = false;
+    caja.innerHTML = `<div class="tira">${html}<div class="junto"><button type="button" id="leerCalma">Leer con calma</button><button type="button" class="principal" id="mensajeCierra"></button></div></div>`;
+    $('#leerCalma').onclick = () => { calma = true; $('#leerCalma').hidden = true; $('#mensajeCierra').focus({ preventScroll: true }); cuenta(); };
+    $('#mensajeCierra').onclick = quitar;
+    caja.hidden = false; cuenta(); if (enVivo()) pintarReloj(); guiar();
+  }
+  function cuenta() { const b = $('#mensajeCierra'), t = mensajes.length ? 'Siguiente' : 'Cerrar', y = calma ? t : `${t} (${Math.ceil(resta)})`; if (b.textContent !== y) { b.textContent = y; b.setAttribute('aria-label', t); } }
+  function quitar() {
+    const caja = $('#contagio'), foco = caja.contains(document.activeElement); caja.hidden = true;
+    if (foco) $('#tituloPartida').focus({ preventScroll: true });
+    if (enVivo() && $('#corre')) pintarReloj();
+    if (nivel && e && orden) guiar();
+  }
+  let tic = performance.now();
+  setInterval(() => { // con una ventana encima o la pestaña oculta ni salen ni se gastan
+    const t = performance.now(), dt = Math.min(0.25, (t - tic) / 1000); tic = t;
+    if (document.hidden || $('dialog[open]')) return;
+    if (!viendo()) { if (mensajes.length) mensajes.shift()(); return; }
+    if (calma) return cuenta();
+    resta -= dt; if (resta <= 0) quitar(); else cuenta();
+  }, 100);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && viendo() && !$('dialog[open]')) quitar(); });
+
+  // Todo lo que ha pasado, semana a semana y por jugador: en un mismo equipo nadie lee lo del otro.
+  let diario = [];
+  const lector = () => yo >= 0 ? yo : Math.max(0, local());
+  function hoja(s) { const a = lector(); let x = diario.find(q => q.a === a && q.s === s); if (!x) diario.push(x = { a, s, avisos: [], hechos: [] }); return x; }
+  function apuntar(s, t) { const x = hoja(s); if (!x.avisos.includes(t)) x.avisos.push(t); }
+  $('#verDiario').onclick = () => {
+    const a = lector(), hojas = diario.filter(x => x.a === a && x.avisos.length + x.hechos.length).sort((x, y) => y.s - x.s);
+    $('#diarioTexto').innerHTML = hojas.map(x => `<h3>${x.s ? 'Semana ' + x.s : 'Origen'}</h3><ul>${[...x.avisos, ...x.hechos].map(h => `<li>${h}</li>`).join('')}</ul>`).join('') || '<p>Todavía no ha pasado nada.</p>';
+    $('#diario').showModal(); $('#diarioTexto').scrollTop = 0;
+  };
+  $('#diarioCierra').onclick = () => $('#diario').close();
   function avisar(x) {
     const caja = $('#contagio'), bien = x.t === 'llega', tipo = trafico.tipo(x.desde, x.r);
-    caja.hidden = true; void caja.offsetWidth; // para que la animación empiece de nuevo
-    caja.className = `${bien ? 'bien' : 'mal'} c${x.k + 1}`; caja.style.setProperty('--p', x.p); caja.style.setProperty('--d', x.d);
-    caja.innerHTML = `<div class="tira"><p class="ruta"><span>${lugar(x.desde)}</span><svg viewBox="0 0 24 24"><path d="${trafico.TRAZO[tipo]}"/></svg><span>${lugar(x.r)}</span></p>
+    caja.style.setProperty('--p', x.p); caja.style.setProperty('--d', x.d);
+    ensenar(`${bien ? 'bien' : 'mal'} c${x.k + 1}`, `<p class="ruta"><span>${lugar(x.desde)}</span><svg viewBox="0 0 24 24"><path d="${trafico.TRAZO[tipo]}"/></svg><span>${lugar(x.r)}</span></p>
       <p class="que">Viajero infectado ${MEDIO[tipo]}. ${x.p ? `Probabilidad de contagiar: ${pct(x.p)}` : 'No puede entrar'}</p><div class="dado"><i></i><b></b></div>
-      <p class="sale">${bien ? 'Contagio' : 'No contagia'}${bien ? '' : `<small>${CAUSA[x.por]}</small>`}</p></div>`;
-    caja.hidden = false; Sonido.tocar('viaja'); pendientes.push(setTimeout(() => Sonido.tocar(bien ? 'prende' : 'falla'), 1050));
+      <p class="sale">${bien ? 'Contagio' : 'No contagia'}${bien ? '' : `<small>${CAUSA[x.por]}</small>`}</p>`);
+    Sonido.tocar('viaja'); pendientes.push(setTimeout(() => Sonido.tocar(bien ? 'prende' : 'falla'), 1050));
   }
 
   const signo = x => (x > 0 ? '+' : '−') + Math.abs(x);
@@ -655,9 +698,9 @@
     if (e) { pintarRegion(); pintarMarcas(); guiar(); }
   }
   function panel(p) { cerrarInfo(); const cambia = p !== $('#partida').dataset.panel; $('#partida').dataset.panel = p; if (cambia) $('#cartas').scrollTop = 0; // el árbol se abre por arriba
-    for (const b of $$('#pestanas button')) b.setAttribute('aria-current', b.dataset.panel === p);
+    for (const b of $$('#pestanas [data-panel]')) b.setAttribute('aria-current', b.dataset.panel === p);
     if (e && yo >= 0 && nivel) guiar(); else if (cambia && p === 'cartas' && e && e.semana && yo >= 0 && papel === 'solo') Guia.aviso(yo ? 'arbol' : 'arbolHum'); }
-  $$('#pestanas button').forEach(b => { b.onclick = () => panel(b.dataset.panel); });
+  $$('#pestanas [data-panel]').forEach(b => { b.onclick = () => panel(b.dataset.panel); });
   $('#marcas').innerHTML = W.regiones.map(() => '<button type="button" class="marca"></button>').join('');
   $$('.marca').forEach((b, r) => {
     b.onclick = ev => { elegir(r); panel('region'); if (!ev.detail && ev.isTrusted) $('#region').focus(); }; // con teclado, directo a las acciones
@@ -714,7 +757,7 @@
   function seFue() {
     rival = null; if (!e || e.ganador) return;
     asientos[1 - local()] = 'bot'; papel = 'solo'; pausa = false; listo = suya.listo = false; Red.cerrar();
-    if (yo >= 0) pintar(); revisar(); cartel('La otra persona se ha desconectado. Sigue un bot en su lugar.');
+    if (yo >= 0) pintar(); revisar(); setTimeout(() => { if (e) cartel('La otra persona se ha desconectado. Sigue un bot en su lugar.'); }, 300); // después de que se resuelva la semana, que limpia los mensajes
   }
   async function abrirSala() {
     preparar('red'); papel = 'anfitrion'; rival = null; e = null; disenoRival = null;
@@ -789,7 +832,7 @@
   // ---------- Ayuda ----------
   const ayuda = () => `<h2>Alquimia viral</h2>
     <p>Prototipo. Cada semana decides, y la Humanidad decide a la vez.</p>
-    <p><strong>En vivo</strong>, el tiempo corre: una semana dura ${SEGUNDOS} segundos, o menos si aceleras. Lo que elijas se aplica al acabar. A mitad de semana la Humanidad anuncia una medida y puedes cambiar de plan. Teclas: P, pausa; 1, 2 y 3, velocidad. <strong>Por turnos</strong>, la semana acaba cuando tú quieras.</p>
+    <p><strong>En vivo</strong>, el tiempo corre: una semana dura ${SEGUNDOS} segundos, o menos si aceleras. Lo que elijas se aplica al acabar. El tiempo también se para mientras lees un mensaje grande, salvo en línea; en «Mensajes» puedes volver a leerlos todos. A mitad de semana la Humanidad anuncia una medida y puedes cambiar de plan. Teclas: P, pausa; 1, 2 y 3, velocidad. <strong>Por turnos</strong>, la semana acaba cuando tú quieras.</p>
     <h3>Contra otra persona</h3>
     <p>Crea una sala y pasa el código. El reloj es de los dos: cualquiera puede pausar, la velocidad es la de quien vaya más despacio, y la semana acaba antes si los dos marcáis «listo». Si la otra persona se va, sigue un bot.</p>
     <h3>Si juegas con la Humanidad</h3>

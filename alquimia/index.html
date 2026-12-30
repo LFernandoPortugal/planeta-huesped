@@ -71,7 +71,7 @@
   </section>
   <section id="region" tabindex="-1" aria-label="Región elegida"></section>
   <nav id="pestanas" aria-label="Paneles">
-    <button type="button" data-panel="region">Mapa</button><button type="button" data-panel="cartas">Árbol</button><button type="button" data-panel="cepa">Tu bando</button>
+    <button type="button" data-panel="region">Mapa</button><button type="button" data-panel="cartas">Árbol</button><button type="button" data-panel="cepa">Tu bando</button><button type="button" id="verDiario">Mensajes</button>
   </nav>
   <section id="cartas" aria-label="Árbol de mutaciones"></section>
   <footer id="franja"></footer>
@@ -117,8 +117,8 @@
 <div id="senal" aria-hidden="true" hidden></div>
 <dialog id="ayuda" aria-label="Cómo se juega"><div id="ayudaTexto"></div></dialog>
 <canvas id="trafico" aria-hidden="true"></canvas>
-<div id="contagio" aria-hidden="true" hidden></div>
-<p id="anuncio" role="status"></p>
+<div id="contagio" role="group" aria-label="Mensaje" hidden></div>
+<dialog id="diario" aria-labelledby="diarioTitulo"><div><h2 id="diarioTitulo">Mensajes de la partida</h2><div id="diarioTexto" tabindex="0" role="region" aria-labelledby="diarioTitulo"></div><div class="junto"><button type="button" class="principal" id="diarioCierra">Cerrar</button></div></div></dialog>
 <div id="info" role="tooltip" hidden></div>
 <p id="voz" class="oculto" role="status"></p>
 <noscript>Este juego necesita JavaScript.</noscript>
