@@ -46,6 +46,7 @@
     const b = $('[name=bando]:checked').value; asientos = b === '1' ? [otro, 'local'] : ['local', otro]; reto = $('#reto').value; modo = $('[name=modo]:checked').value; vel = 1;
   }
   let reto = 'colapso';
+  let nivel = 0, hecho = null, consejo = null, tocaba = ''; // nivel de «Aprender a jugar» en marcha; 0, partida normal
   function ajustes() { // el infinito es para el virus en solitario: para la Humanidad, cada oleada sería ganar y seguir
     const hum = $('[name=bando]:checked').value === '0', op = $('#reto [value=infinito]'); $('#inicio').dataset.bando = hum ? '0' : '1';
     op.disabled = hum; if (hum && $('#reto').value === 'infinito') $('#reto').value = 'colapso';
@@ -64,7 +65,7 @@
   // shortcut: un solo hueco y solo partidas sin conexión; si se piden varias, una clave por partida. Subir VERSION si cambian las reglas o el estado.
   const CLAVE = 'planeta-huesped-alquimia', VERSION = 8;
   function guardar() {
-    if (papel !== 'solo') return;
+    if (papel !== 'solo' || nivel) return; // un nivel no pisa la partida guardada
     try { localStorage.setItem(CLAVE, JSON.stringify({ v: VERSION, e, previo, semilla, asientos, torpeza, modo, vel, nombre: NOMBRE[1] })); guardado = true; } catch { guardado = false; } // sin permiso o sin espacio se juega igual
   }
   function borrar() { guardado = false; if (papel === 'solo') try { localStorage.removeItem(CLAVE); } catch { /* nada que borrar */ } }
@@ -81,16 +82,16 @@
   $('#continuar').onclick = continuar;
 
   function portada() {
-    Red.cerrar(); papel = 'solo'; rival = null; Sonido.ambiente(false);
+    Red.cerrar(); papel = 'solo'; rival = null; Sonido.ambiente(false); nivel = 0; delete document.body.dataset.nivel; Guia.cerrar(); $('#aviso').className = '';
     guardado = false; e = previo = null; yo = -1; callar(); intro.cerrar(); elegir(-1);
     document.body.dataset.fase = 'inicio'; $('#partida').hidden = true; $('#inicio').hidden = false;
     $('#muestra').append($('#virus')); globo.ventana($('#muestra')); globo.plano(false); globo.mostrar(Motor.nueva({ cepas: 1, semilla: 1 })); globo.girar(true);
     creador.pintar(); ajustes();
     $('#vistaPlana').setAttribute('aria-pressed', false);
     $$('dialog[open]').forEach(d => d.close());
-    const g = leer(); $('#guardada').hidden = !g;
+    const g = leer(); $('#guardada').hidden = !g; $('#inicio').dataset.nuevo = g || Guia.mio.sabe || Guia.mio.hechos.length >= Niveles.lista.length ? 'no' : 'si';
     if (g) $('#guardadaTexto').textContent = `${g.e.semana ? 'Semana ' + g.e.semana : 'Sin empezar'}. Juegas con ${g.asientos.map((t, a) => t === 'local' ? a ? limpiarNombre(g.nombre) : 'la Humanidad' : '').filter(Boolean).join(' y ')}. Si empiezas otra en este equipo, esta se pierde.`;
-    $(g ? '#continuar' : '#mesa .principal').focus({ preventScroll: true });
+    $(g ? '#continuar' : $('#inicio').dataset.nuevo === 'si' ? '#aprender' : '#mesa .principal').focus({ preventScroll: true });
   }
   function aPartida() {
     $$('dialog[open]').forEach(d => d.close());
@@ -100,10 +101,63 @@
     $('#avatar').append(dibujo); globo.ventana($('#mundo')); globo.girar(false); trafico.limpiar(); callar(); pausa = false; previo = null; elegir(-1); panel('region');
   }
 
+  // ---------- Aprender a jugar ----------
+  const pendiente = () => Niveles.lista.findIndex((_, i) => !Guia.mio.hechos.includes(i + 1)) + 1 || 1;
+  $('#aprender').onclick = () => empezarNivel(pendiente());
+  $('#yaSe').onclick = () => { Guia.mio.sabe = true; Guia.guardar(); $('#inicio').dataset.nuevo = 'no'; $('#mesa .principal').focus({ preventScroll: true }); };
+  $('#verNiveles').onclick = () => {
+    $('#nivelesLista').innerHTML = Niveles.lista.map((x, i) => `<button type="button" data-nivel-n="${i + 1}"><b>${i + 1}. ${x.nombre}</b><span>${x.aprende}</span>${Guia.mio.hechos.includes(i + 1) ? '<i>Hecho</i>' : ''}</button>`).join('');
+    for (const b of $$('[data-nivel-n]')) b.onclick = () => empezarNivel(+b.dataset.nivelN);
+    $('#niveles').showModal(); $(`[data-nivel-n="${pendiente()}"]`).focus();
+  };
+  $('#nivelesCierra').onclick = () => $('#niveles').close();
+  function empezarNivel(n) {
+    nivel = n; const x = Niveles.lista[n - 1];
+    papel = 'solo'; NOMBRE[1] = 'Coral'; asientos = [x.rival ? 'bot' : 'nadie', 'local']; torpeza = 2; reto = 'colapso'; modo = 'turnos'; hecho = { destila: 0, actua: 0 }; tocaba = '';
+    document.body.dataset.nivel = n; aPartida(); semilla = x.semilla; e = Niveles.empezar(n); semana();
+    globo.mirar(...W.regiones[Niveles.region(x.origen)].centro); Guia.explica(x.entrada);
+  }
+  function acabarNivel(bien) {
+    const n = nivel, mia = e, x = Niveles.lista[n - 1], v = Motor.vista(e, 1), sigue = bien && n < Niveles.lista.length;
+    if (bien && !Guia.mio.hechos.includes(n)) { Guia.mio.hechos.push(n); Guia.guardar(); }
+    globo.mostrar(Motor.vista(previo, 1)); globo.mostrar(v, 1.8); viajes(v); yo = -1; contar(v); pintar();
+    setTimeout(() => {
+      if (e !== mia || nivel !== n) return; // ya se ha ido a otra cosa
+      callar(); Sonido.tocar(bien ? 'gana' : 'pierde');
+      $('#finalTexto').innerHTML = `<h2>${bien ? `Nivel ${n} superado` : 'La vacuna llegó antes'}</h2><p class="lema">${bien ? x.salida : 'No pasa nada: destila todas las semanas, compra mutaciones pronto y concentra las acciones donde ya tienes muchos infectados.'}</p>
+        <div class="junto"><button type="button" class="principal" id="nivelSigue">${sigue ? `Nivel ${n + 1}: ${Niveles.lista[n].nombre}` : bien ? 'Jugar una partida completa' : 'Intentarlo otra vez'}</button>${bien ? '<button type="button" id="nivelRepite">Repetir</button>' : ''}<button type="button" id="aPortada">Volver al inicio</button></div>`;
+      $('#nivelSigue').onclick = () => bien && !sigue ? portada() : empezarNivel(sigue ? n + 1 : n);
+      if ($('#nivelRepite')) $('#nivelRepite').onclick = () => empezarNivel(n);
+      $('#aPortada').onclick = portada; $('#final').showModal();
+    }, 2600);
+  }
+  // Qué toca ahora, y dónde. Se vuelve a mirar tras cada cambio, así el consejo sigue a lo que haga la persona.
+  function guiar() {
+    $$('.aqui').forEach(b => b.classList.remove('aqui'));
+    if (!nivel || yo < 0 || !$('#ahora')) return;
+    let [texto, donde] = Niveles.lista[nivel - 1].paso({ e: vistaMia(), orden, sel, hecho, consejo, saldo: saldo(), toca: id => !!estado(id).toca && !e.cepas[0].cartas[id] });
+    const enArbol = $('#partida').dataset.panel === 'cartas', pideArbol = typeof donde === 'string' && donde.startsWith('[data-mut');
+    if (donde !== null && donde !== '#confirmar' && enArbol !== pideArbol) { texto = pideArbol ? 'Abre el <b>Árbol</b>: ahí mejoras tu virus.' : 'Vuelve al <b>Mapa</b>.'; donde = `#pestanas [data-panel=${pideArbol ? 'cartas' : 'region'}]`; }
+    const el = typeof donde === 'number' ? marcas[donde] : donde && $(donde);
+    if (el) el.classList.add('aqui');
+    $('#ahora').innerHTML = texto;
+    const clave = texto + donde; if (clave === tocaba) return; tocaba = clave; // solo al cambiar: ni marear el globo ni repetir en voz alta
+    $('#voz').textContent = $('#ahora').textContent;
+    if (typeof donde === 'number') globo.mirar(...W.regiones[donde].centro); else if (el && el.closest('#region, #cartas')) el.scrollIntoView({ block: 'nearest' });
+  }
+  // Avisos de la partida normal. Paran el reloj porque son una ventana; en línea no salen, hay alguien esperando.
+  function avisosDeSemana(v) {
+    if (papel !== 'solo' || nivel || locales() !== 1 || !e.semana) return;
+    const hay = q => v.registro.some(x => x.t === q);
+    if (e.semana === 1) Guia.aviso(yo ? 'flujo' : 'flujoHum');
+    else if (yo) { if (hay('colapsa')) Guia.aviso('colapso'); else if (hay('detecta')) Guia.aviso('detectado'); else if (Object.keys(e.cepas[0].cartas).length > 1) Guia.aviso('fusion'); }
+    else if (hay('detecta')) Guia.aviso('brote');
+  }
+
   // ---------- Ritmo de la partida ----------
   function empezar(mismoMazo) {
     const diseno = mismoMazo !== undefined && e ? e.cepas[0].diseno : asientos[1] === 'local' ? creador.mio.d : disenoRival || Motor.limpiar({}); // la revancha repite virus
-    aPartida();
+    aPartida(); Guia.nueva();
     if (mismoMazo !== true) semilla = Math.floor(Math.random() * 2 ** 31);
     e = Motor.nueva({ cepas: asientos.length - 1, semilla, disenos: [diseno], reto });
     difundir(); semana();
@@ -122,8 +176,10 @@
     const v = Motor.vista(e, a), foco = enVivo() && enfocado();
     if (previo) { globo.mostrar(Motor.vista(previo, a)); globo.mostrar(v, enVivo() ? Math.min(8, SEGUNDOS / ritmo() * 0.6) : 1.8); viajes(v); } else globo.mostrar(v);
     if (locales() > 1) { elegir(-1); globo.mirar(10, 20); } // lo que miraba el jugador anterior delataría su jugada
-    if (sel < 0 && a > 0 && e.semana > 0) elegir(e.cepas[a - 1].origen);
-    contar(v); pintar();
+    if (nivel) consejo = asientos[0] === 'bot' && e.semana <= 5 ? Bots.decidir(e, a) : null;
+    if (sel < 0 && a > 0 && e.semana > 0 && nivel !== 1) elegir(e.cepas[a - 1].origen);
+    contar(v); pintar(); avisosDeSemana(v);
+    if ($('#aviso').open) return;
     $('#tituloPartida').textContent = `${e.semana ? 'Semana ' + e.semana : 'Origen'}. Juega ${NOMBRE[a]}.`;
     if (!enVivo() || e.semana === 1) return $('#tituloPartida').focus({ preventScroll: true });
     if (foco && $(foco)) $(foco).focus({ preventScroll: true }); // en vivo, la semana nueva no te quita de donde estabas
@@ -131,6 +187,10 @@
   // La llegada: la historia y sus decisiones hacen de semana 0.
   function llegada(a) {
     pintar();
+    if (papel === 'solo' && Guia.aviso('llegada', () => llegar(a))) return;
+    llegar(a);
+  }
+  function llegar(a) {
     intro.jugar({ nombre: NOMBRE[a], diseno: e.cepas[a - 1].diseno, semilla, alAcabar: o => {
       intro.cerrar(); globo.ventana($('#mundo')); globo.plano(false); globo.girar(false); orden = o; elegir(o.foco); confirmar();
     } });
@@ -156,7 +216,9 @@
       resolviendo = false;
       if (!e || yo >= 0) return;
       asientos.forEach((t, a) => { if (t === 'bot') ordenes[a] = plan || Bots.decidir(e, a, { torpeza }); if (t === 'red') ordenes[a] = (recibida[a] || {}).orden; });
+      if (nivel) { const o = Motor.validar(e, 1, ordenes[1]); hecho.destila += o.matraz !== undefined; hecho.actua += o.acciones.length > 0; }
       previo = e; e = Motor.resolver(e, ordenes); difundir();
+      if (nivel) { const r = Niveles.revisar(nivel, e, hecho); return r === null ? semana() : acabarNivel(r); }
       if (e.ganador) terminar(local()); else semana();
     }, 40);
   }
@@ -211,7 +273,7 @@
       destila: x => `${n(x.k + 1)} destila en ${lugar(x.r)}: +${x.n} de esencia.`,
       analiza: x => `La Humanidad analiza el matraz de ${lugar(x.r)}: +${x.n} muestra${x.n === 1 ? '' : 's'}.`,
       bloqueado: x => `Frontera cerrada: ${n(x.k + 1)} no entra en ${lugar(x.r)}.`,
-      falla: x => `No prende en ${lugar(x.r)}: ${CAUSA[x.por].toLowerCase()}${x.p ? ` (tenía un ${pct(x.p)})` : ''}.`,
+      falla: x => `El viajero no contagia a nadie en ${lugar(x.r)}: ${CAUSA[x.por].toLowerCase()}${x.p ? ` (tenía un ${pct(x.p)} de probabilidad)` : ''}.`,
       detecta: x => `Brote detectado en ${lugar(x.r)}.`,
       llega: x => `${n(x.k + 1)} llega a ${lugar(x.r)}${x.d === undefined ? '' : ` (tenía un ${pct(x.p)})`}.`,
       medida: x => `${ACCION[x.tipo].nombre} en ${lugar(x.r)}.`,
@@ -230,7 +292,7 @@
   function pintar() {
     if (!e) return;
     if (e.semana && !e.ganador) Sonido.ambiente(true, e.vacuna / 100);
-    document.body.dataset.bando = local(); trafico.mapa(vistaMia()); pintarFranja(); pintarCartas(); pintarBando(); pintarRegion(); pintarMarcas();
+    document.body.dataset.bando = local(); trafico.mapa(vistaMia()); pintarFranja(); pintarCartas(); pintarBando(); pintarRegion(); pintarMarcas(); guiar();
   }
   const vistaMia = () => yo >= 0 ? Motor.vista(e, yo) : Motor.vista(e, Math.max(0, asientos.indexOf('local')));
   const costeFusion = () => orden.fusion.exalta ? Motor.precioExaltar(e, 0) : Motor.FUSION.coste;
@@ -240,6 +302,16 @@
   const barra = (v, max, clase = '') => `<div class="barra ${clase}"><i style="width:${Math.max(0, Math.min(100, 100 * v / max))}%"></i></div>`;
 
   function pintarFranja() {
+    if (nivel) {
+      const x = Niveles.lista[nivel - 1], [van, son, que] = x.meta(e, hecho);
+      $('#franja').innerHTML = `<div class="guia"><p>Nivel ${nivel} de ${Niveles.lista.length}: ${x.nombre}</p><p id="ahora">${yo < 0 ? 'Mira lo que ocurre…' : ''}</p></div>
+        <div class="dato ancho c1 objetivo"><span><span>Objetivo</span> <b>${Math.min(van, son)} de ${son} ${que}</b></span>${barra(van, son)}</div>
+        ${nivel === 5 ? `<div class="dato ancho" data-info="vacuna" tabindex="0"><span>Vacuna <b>${num(Math.floor(e.vacuna))} %</b></span>${barra(e.vacuna, 100)}</div>` : ''}
+        ${nivel > 1 && yo > 0 ? `<div class="recurso mio1" id="esencia" data-info="esencia" tabindex="0">${moneda()}<b>${saldo()}</b> <span>esencia${orden.matraz !== null ? `, +${pagoDe(orden.matraz)}` : ''}</span></div>` : ''}
+        ${yo > 0 ? '<button type="button" class="principal" id="confirmar">Terminar semana</button>' : ''}`;
+      if ($('#confirmar')) $('#confirmar').onclick = confirmar;
+      return;
+    }
     const meta = Motor.meta(e), juego = yo >= 0, van = k => Motor.avance(e.ganador ? e : vistaMia(), k), unidad = { total: local() || e.ganador ? ' regiones' : ' vistas', infinito: `, oleada ${e.ola}` }[e.reto] || '';
     let resumen = '';
     const paso = (hecho, texto, donde) => `<button type="button" class="paso ${hecho ? 'hecho' : ''}" data-ir="${donde}">${hecho ? '<span aria-hidden="true">✓</span> ' : ''}${hecho || texto}</button>`;
@@ -322,8 +394,8 @@
     caja.hidden = true; void caja.offsetWidth; // para que la animación empiece de nuevo
     caja.className = `${bien ? 'bien' : 'mal'} c${x.k + 1}`; caja.style.setProperty('--p', x.p); caja.style.setProperty('--d', x.d);
     caja.innerHTML = `<div class="tira"><p class="ruta"><span>${lugar(x.desde)}</span><svg viewBox="0 0 24 24"><path d="${trafico.TRAZO[tipo]}"/></svg><span>${lugar(x.r)}</span></p>
-      <p class="que">Viajero infectado ${MEDIO[tipo]}. ${x.p ? `Prende con un ${pct(x.p)}` : 'No puede entrar'}</p><div class="dado"><i></i><b></b></div>
-      <p class="sale">${bien ? 'Contagio' : 'No prende'}${bien ? '' : `<small>${CAUSA[x.por]}</small>`}</p></div>`;
+      <p class="que">Viajero infectado ${MEDIO[tipo]}. ${x.p ? `Probabilidad de contagiar: ${pct(x.p)}` : 'No puede entrar'}</p><div class="dado"><i></i><b></b></div>
+      <p class="sale">${bien ? 'Contagio' : 'No contagia'}${bien ? '' : `<small>${CAUSA[x.por]}</small>`}</p></div>`;
     caja.hidden = false; Sonido.tocar('viaja'); pendientes.push(setTimeout(() => Sonido.tocar(bien ? 'prende' : 'falla'), 1050));
   }
 
@@ -525,9 +597,9 @@
       if ($('#nacer')) $('#nacer').onclick = () => { orden.foco = sel; confirmar(); };
       return;
     }
-    const lineas = reg.inf.map((x, k) => x > 0 ? `<div class="linea c${k + 1}"><span>${chapa(k + 1)}</span><b>${pct(x)}, letalidad ${num(Motor.letalidadEfectiva(v, k, sel), 1)}</b></div>` : '').join('');
+    const lineas = reg.inf.map((x, k) => x > 0 ? `<div class="linea c${k + 1}"><span>${chapa(k + 1)}</span><b>${pct(x)}<span class="letal">, letalidad ${num(Motor.letalidadEfectiva(v, k, sel), 1)}</span></b></div>` : '').join('');
     const oculta = yo === 0 && !reg.det && reg.caida < 0;
-    let html = cab + `<div class="bloque">${reg.caida >= 0 ? `<div class="linea c${reg.caida + 1}"><span>Colapsada por</span><b>${chapa(reg.caida + 1)}</b></div>` : `<div class="linea"><span>Estabilidad</span><b>${num(Math.ceil(reg.est))}</b></div>${barra(reg.est, 100)}`}</div>
+    let html = cab + `<div class="bloque firme">${reg.caida >= 0 ? `<div class="linea c${reg.caida + 1}"><span>Colapsada por</span><b>${chapa(reg.caida + 1)}</b></div>` : `<div class="linea"><span>Estabilidad</span><b>${num(Math.ceil(reg.est))}</b></div>${barra(reg.est, 100)}`}</div>
       <div class="bloque">${lineas || `<p class="datos">${oculta ? 'Sin brotes detectados. Puede haber casos que no ves.' : 'Sin infectados.'}</p>`}
       ${reg.inm > 0 ? `<div class="linea"><span>Inmunes</span><b>${pct(reg.inm)}</b></div>` : ''}${reg.m > 0 ? `<div class="linea"><span>Muertos</span><b>${pct(reg.m)}</b></div>` : ''}</div>`;
     const activas = [reg.cuar > 0 && `cuarentena (${reg.cuar})`, reg.cierre > 0 && `fronteras cerradas (${reg.cierre})`, reg.hosp > 0 && `hospital (${reg.hosp})`].filter(Boolean);
@@ -570,7 +642,7 @@
     const llega = Motor.viajeros(v, yo - 1, sel), { p, por } = Motor.prende(v, yo - 1, sel);
     if (!Motor.vecinos[sel].some(x => v.reg[x.r].inf[yo - 1] > 0)) return '';
     return llega <= 0 ? '<p class="prevision">Ningún viajero infectado puede entrar: la frontera está cerrada.</p>'
-      : `<p class="prevision">Esta semana llega un viajero infectado con un <b>${pct(llega)}</b>. Si llega, prende con un <b>${pct(p)}</b>${Object.keys(por).length ? ` (${Object.entries(por).map(([q, x]) => `${FACTOR[q]} ${signo(Math.round(x * 100))}`).join(', ')})` : ''}.</p>`;
+      : `<p class="prevision">Esta semana llega un viajero infectado con un <b>${pct(llega)}</b>. Si llega, tiene un <b>${pct(p)}</b> de contagiar la región${Object.keys(por).length ? ` (${Object.entries(por).map(([q, x]) => `${FACTOR[q]} ${signo(Math.round(x * 100))}`).join(', ')})` : ''}.</p>`;
   }
   const motivo = (tipo, reg) => tipo === 'salto' ? (reg.inf[yo - 1] > 0 ? 'Ya estás aquí.' : 'Necesitas un 1 % de infectados en una región vecina.') : yo ? 'No estás en esta región.' : 'La región ya ha colapsado.';
   const asientosVacios = (a, o) => Array.from({ length: e.cepas.length + 1 }, (_, i) => i === a ? o : null);
@@ -580,10 +652,11 @@
   function elegir(r, girar = true) {
     sel = r; globo.seleccionar(r);
     if (r >= 0 && girar) globo.mirar(...W.regiones[r].centro);
-    if (e) { pintarRegion(); pintarMarcas(); }
+    if (e) { pintarRegion(); pintarMarcas(); guiar(); }
   }
   function panel(p) { cerrarInfo(); const cambia = p !== $('#partida').dataset.panel; $('#partida').dataset.panel = p; if (cambia) $('#cartas').scrollTop = 0; // el árbol se abre por arriba
-    for (const b of $$('#pestanas button')) b.setAttribute('aria-current', b.dataset.panel === p); }
+    for (const b of $$('#pestanas button')) b.setAttribute('aria-current', b.dataset.panel === p);
+    if (e && yo >= 0 && nivel) guiar(); else if (cambia && p === 'cartas' && e && e.semana && yo >= 0 && papel === 'solo') Guia.aviso(yo ? 'arbol' : 'arbolHum'); }
   $$('#pestanas button').forEach(b => { b.onclick = () => panel(b.dataset.panel); });
   $('#marcas').innerHTML = W.regiones.map(() => '<button type="button" class="marca"></button>').join('');
   $$('.marca').forEach((b, r) => {
@@ -605,7 +678,7 @@
   $('#vistaPlana').onclick = ev => { const p = ev.target.getAttribute('aria-pressed') !== 'true'; ev.target.setAttribute('aria-pressed', p); globo.plano(p); };
   $('#mas').onclick = () => globo.acercar(1.35); $('#menos').onclick = () => globo.acercar(1 / 1.35);
   let seguro = 0; // si la partida no está guardada, salir pide un segundo toque
-  $('#salir').onclick = ev => { if (guardado || Date.now() - seguro < 3000) { seguro = 0; ev.target.textContent = 'Salir'; return portada(); } seguro = Date.now(); ev.target.textContent = '¿Seguro?'; setTimeout(() => { ev.target.textContent = 'Salir'; }, 3000); };
+  $('#salir').onclick = ev => { if (guardado || nivel || Date.now() - seguro < 3000) { seguro = 0; ev.target.textContent = 'Salir'; return portada(); } seguro = Date.now(); ev.target.textContent = '¿Seguro?'; setTimeout(() => { ev.target.textContent = 'Salir'; }, 3000); };
 
   for (const d of ['#final']) { $(d).oncancel = ev => ev.preventDefault(); $(d).onkeydown = ev => { if (ev.key === 'Escape') ev.preventDefault(); }; } // con Escape quedaría la partida a medias
 
@@ -740,7 +813,7 @@
       <li><strong>Haz hasta ${K.acciones} acciones</strong> en el mapa, una por región. La segunda cuesta ${K.recargo} más y la tercera, ${2 * K.recargo} más. Lo que no gastas se guarda.</li>
     </ol>
     <h3>En el mapa</h3>
-    <p>Los vehículos grises son tráfico normal. Los <strong>de color llevan un infectado</strong>, y un aviso te enseña qué probabilidad tiene de prender y qué ocurre. Depende de la sanidad y el clima de la región, de tu sigilo y de las medidas de la Humanidad. Toca una región sin infectar para ver sus números. El Salto no depende de la suerte.</p>
+    <p>Los vehículos grises son tráfico normal. Los <strong>de color llevan un infectado</strong>, y un aviso te enseña qué probabilidad tiene de contagiar la región y qué ocurre. Depende de la sanidad y el clima de la región, de tu sigilo y de las medidas de la Humanidad. Toca una región sin infectar para ver sus números. El Salto no depende de la suerte.</p>
     <h3>Qué da cada fusión</h3>
     <ul class="puntos">
       <li><strong>Contrarias</strong> (caliente y frío, húmedo y seco): dones y deudas al doble.</li>
@@ -757,9 +830,13 @@
       <li>Sanar da inmunidad. Los infectados letales restan estabilidad a la región; a cero, colapsa.</li>
       <li>Cada región donde te detectan acelera la vacuna.</li>
     </ul>
-    <div class="junto"><button type="button" class="principal">Entendido</button></div>`;
-  $$('[data-ayuda]').forEach(b => { b.onclick = () => { $('#ayudaTexto').innerHTML = ayuda(); $('#ayudaTexto button').onclick = () => $('#ayuda').close(); $('#ayuda').showModal(); $('#ayuda').scrollTop = 0; }; });
+    <div class="junto"><button type="button" class="principal">Entendido</button><button type="button" id="avisosSi" aria-pressed="${!Guia.mio.callados}">Avisos de ayuda: ${Guia.mio.callados ? 'no' : 'sí'}</button></div>`;
+  $$('[data-ayuda]').forEach(b => { b.onclick = () => { $('#ayudaTexto').innerHTML = ayuda(); $('#ayudaTexto button').onclick = () => $('#ayuda').close(); $('#avisosSi').onclick = cambiarAvisos; $('#ayuda').showModal(); $('#ayuda').scrollTop = 0; }; });
+
+  function cambiarAvisos(ev) { // volver a activarlos los trae todos de vuelta
+    const m = Guia.mio; m.callados = !m.callados; if (!m.callados) m.fuera = []; Guia.guardar(); ev.target.textContent = `Avisos de ayuda: ${m.callados ? 'no' : 'sí'}`; ev.target.setAttribute('aria-pressed', !m.callados);
+  }
 
   portada();
-  if (/^#[A-Z0-9]{5}$/i.test(location.hash)) { $('#codigo').value = location.hash.slice(1).toUpperCase(); $('#codigo').focus(); }
+  if (/^#[A-Z0-9]{5}$/i.test(location.hash)) { $('#inicio').dataset.nuevo = 'no'; $('#codigo').value = location.hash.slice(1).toUpperCase(); $('#codigo').focus(); }
 }

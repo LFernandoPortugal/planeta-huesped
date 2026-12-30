@@ -84,3 +84,7 @@
   #medidas { gap: 6px; } #medidas > div { display: grid; grid-template-columns: 68px 1fr; align-items: center; } #medidas dt, #llevas { font-size: 14px; } #medidas small { display: none; }
 }
 @media (forced-colors: active) { #medidas .barra i { forced-color-adjust: none; } }
+
+/* Quien entra por primera vez ve una sola decisión: aprender o jugar. */
+#aprende { display: none; gap: 10px; justify-items: start; } #inicio[data-nuevo=si] #aprende { display: grid; } #yaSe { min-height: 48px; padding-inline: 20px; }
+#inicio[data-nuevo=si] :is(#mesa, #unir, .etiqueta) { display: none; }

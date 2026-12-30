@@ -18,9 +18,10 @@
     <h1 id="titulo">Alquimia viral</h1>
     <p class="lema lado1">Eres un virus que nadie conoce. Conquista el planeta antes de que la Humanidad termine la vacuna.</p>
     <p class="lema lado0">Un virus que nadie conoce acaba de llegar. Encuéntralo y termina la vacuna antes de que caiga el planeta.</p>
+    <div id="aprende"><button type="button" class="principal" id="aprender">Aprender a jugar</button><p class="rasgos">Cinco niveles cortos y sin reloj. Te decimos dónde tocar.</p><button type="button" id="yaSe">Ya sé jugar</button></div>
     <div id="guardada" hidden><button type="button" class="principal" id="continuar">Continuar partida</button><p class="rasgos" id="guardadaTexto"></p></div>
     <form id="mesa">
-      <div class="junto"><button class="principal"><span class="lado1">Infectar el planeta</span><span class="lado0">Defender el planeta</span><span class="otra">Empezar otra partida</span></button><button type="button" class="enlace" data-ayuda>Cómo se juega</button></div>
+      <div class="junto"><button class="principal"><span class="lado1">Infectar el planeta</span><span class="lado0">Defender el planeta</span><span class="otra">Empezar otra partida</span></button><button type="button" class="enlace" id="verNiveles">Aprender a jugar</button><button type="button" class="enlace" data-ayuda>Reglas</button></div>
       <fieldset class="ajustes iguales">
         <legend>Tu bando</legend>
         <label><input type="radio" name="bando" value="1" checked><span><b>El virus</b> muta y contagia</span></label>
@@ -110,6 +111,10 @@
 </div></dialog>
 <dialog id="sala" aria-labelledby="salaTitulo"><div><h2 id="salaTitulo">Sala en línea</h2><p>Pasa este código a la otra persona. La partida empieza sola en cuanto entre.</p><p id="salaCodigo"></p><p id="salaEstado" role="status"></p><div class="junto"><button type="button" id="salaCopiar">Copiar invitación</button><button type="button" id="salaCancelar">Cancelar</button></div></div></dialog>
 <dialog id="final" aria-label="Resultado"><div id="finalTexto"></div></dialog>
+<dialog id="niveles" aria-labelledby="nivelesTitulo"><div><h2 id="nivelesTitulo">Aprender a jugar</h2><div id="nivelesLista"></div><div class="junto"><button type="button" id="nivelesCierra">Cerrar</button></div></div></dialog>
+<dialog id="aviso" aria-labelledby="avisoTitulo" aria-describedby="avisoTexto"><div><p id="avisoCuenta"></p><h2 id="avisoTitulo"></h2><p id="avisoTexto"></p>
+  <div class="junto"><button type="button" class="principal" id="avisoSigue">Siguiente</button><button type="button" id="avisoCierra">Cerrar</button><label><input type="checkbox" id="avisoNunca"> No mostrar de nuevo</label></div></div></dialog>
+<div id="senal" aria-hidden="true" hidden></div>
 <dialog id="ayuda" aria-label="Cómo se juega"><div id="ayudaTexto"></div></dialog>
 <canvas id="trafico" aria-hidden="true"></canvas>
 <div id="contagio" aria-hidden="true" hidden></div>
@@ -122,12 +127,14 @@
 <script src="llegada.js"></script>
 <script src="motor.js"></script>
 <script src="bots.js"></script>
+<script src="niveles.js"></script>
 <script src="../js/escena.js"></script>
 <script src="trafico.js"></script>
 <script src="../js/red.js" data-salas="planeta-huesped-alquimia-1-"></script>
 <script src="sonido.js"></script>
 <script src="creador.js"></script>
 <script src="intro.js"></script>
+<script src="guia.js"></script>
 <script src="juego.js"></script>
 </body>
 </html>
