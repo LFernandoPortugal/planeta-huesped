@@ -288,10 +288,15 @@ precision highp float;in vec4 vC;out vec4 o;void main(){float d=length(gl_PointC
   // Superficie calculada por píxel. Su forma sale del genoma: más contagio = más espículas, más letalidad = más agresivo, más sigilo = membrana lisa.
   const VIRUS_F = `#version 300 es
 precision highp float;uniform vec2 uRes;uniform float uT,uC,uS,uL,uGrano;uniform vec3 uCol;out vec4 o;${RUIDO}
-const vec3 nc=vec3(-.5,-.809017,.309017),pbc=vec3(.525731,0.,.850651),pca=vec3(0.,.356822,.934172);
+const vec3 pbc=vec3(.525731,0.,.850651),pca=vec3(0.,.356822,.934172);
 mat2 giro(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float suave(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
-vec3 plegar(vec3 p){for(int i=0;i<5;i++){p.xy=abs(p.xy);p-=2.*min(0.,dot(p,nc))*nc;}return p;} // simetría de icosaedro, como un virus real
+// Simetría de icosaedro, como un virus real: lleva cualquier punto a un solo gajo. Sin bucle a propósito: hay gráficas de Android que lo compilan mal y deforman el virus.
+float mayor(vec3 a){return max(a.x,max(a.y,a.z));}
+vec3 plegar(vec3 p){
+  vec3 a=abs(p);
+  float v=mayor(.525731*a+.850651*a.zxy),c=max(mayor(.934172*a+.356822*a.zxy),.577350*(a.x+a.y+a.z)),z=max(mayor(a),mayor(.5*a+.809017*a.yzx+.309017*a.zxy));
+  return vec3((v-.850651*z)/.525731,(c-.934172*z)/.356822,z);} // vértice, cara y arista más cercanos
 float espicula(vec3 p,vec3 d,float r,float largo,float bola){
   float h=dot(p,d),x=clamp(h,r-.05,r+largo),t=(x-r)/max(largo,.01);
   float tallo=length(p-d*x)-mix(.034,mix(.022,.006,uL),t);
@@ -325,6 +330,18 @@ void main(){
   col+=(azar(vec3(gl_FragCoord.xy,uGrano))-.5)*.07*alfa;
   o=vec4(col,alfa);}`;
 
+  // Silueta correcta de 32x32 con genoma y momento fijos. Si esta gráfica dibuja otra cosa, se enseña la imagen quieta. Al cambiar VIRUS_F hay que rehacerla: la que sale queda en data-silueta del lienzo.
+  const SILUETA = '0000000000000000000381000003c1000073c1000072c10000ffc0200eeff0700eeff37008ffff5000fffff089fffff0cffffff08fffff300cffff338dfffff7cfffff338dffff300cffff700cfffff00ffffff18fffffc08fffff100deff7700c8ff370008bf1000083c30000c1c30000c1c30000c100000000000000000000';
+  function dibujaBien(gl, p, tri) {
+    const n = 32, u = p.u, px = new Uint8Array(n * n * 4); let mal = 0, sale = '';
+    gl.canvas.width = gl.canvas.height = n; gl.viewport(0, 0, n, n); gl.useProgram(p.p); gl.uniform2f(u.uRes, n, n); gl.uniform1f(u.uT, 2); gl.uniform1f(u.uGrano, 0);
+    gl.uniform1f(u.uC, 0.6); gl.uniform1f(u.uS, 0.2); gl.uniform1f(u.uL, 0.1); gl.uniform3f(u.uCol, 1, 1, 1);
+    gl.bindVertexArray(tri.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let i = 0; i < n * n / 4; i++) { let q = 0; for (let j = 0; j < 4; j++) { const si = px[(i * 4 + j) * 4 + 3] > 180 ? 1 : 0; q |= si << j; mal += si !== (parseInt(SILUETA[i], 16) >> j & 1); } sale += q.toString(16); }
+    gl.canvas.dataset.silueta = mal ? `${mal} ${sale}` : 'igual';
+    return mal < 20 || gl.isContextLost(); // entre gráficas sanas cambian unos pocos del borde; perdida no es lo mismo que rota
+  }
+
   function virus(lienzo) {
     const contexto = l => l.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
     const fija = si => { lienzo.style.background = si ? `url("${FIJA}") center / contain no-repeat` : ''; }; // shortcut: siempre coral y con la misma forma; si importa, una imagen por cepa
@@ -332,16 +349,23 @@ void main(){
     const v = { c: 0.2, s: 0.2, l: 0.1, col: aRGB(COLORES[0]) }, m = { ...v };
     if (!gl) { fija(true); return { forma() {} }; }
     let p, tri;
-    const crear = () => { p = programa(gl, ESFERA_V, VIRUS_F); tri = malla(gl, p, new Float32Array([-1, -1, 3, -1, -1, 3]), [['aP', 2]]); };
+    let roto = false;
+    const crear = () => {
+      p = programa(gl, ESFERA_V, VIRUS_F); tri = malla(gl, p, new Float32Array([-1, -1, 3, -1, -1, 3]), [['aP', 2]]);
+      if (dibujaBien(gl, p, tri)) return;
+      roto = true; const otro = lienzo.cloneNode(); lienzo.replaceWith(otro); lienzo = otro; fija(true);
+    };
     function cambiar() {
       const otro = lienzo.cloneNode(), c = contexto(otro); // un lienzo perdido no enseña ni su fondo: se cambia aunque no haya gráfica
       lienzo.replaceWith(otro); lienzo = otro; fija(!c);
-      if (c) { gl = c; crear(); escuchar(); } return !!c;
+      if (c) { gl = c; crear(); if (!roto) escuchar(); } return !!c;
     }
     function escuchar() { revivir(lienzo, () => gl.isContextLost(), cambiar); lienzo.addEventListener('webglcontextrestored', crear); }
-    crear(); escuchar();
+    crear(); if (roto) return { forma() {} };
+    escuchar();
     let previo = 0, ultimo = 0, lento = 17, tope = 460;
     function cuadro(ms) {
+      if (roto) return;
       requestAnimationFrame(cuadro);
       if (ms - ultimo < 1000) lento += (ms - ultimo - lento) * 0.08; ultimo = ms; // más de un segundo es una pestaña que vuelve, no un equipo lento
       if (lento > 45 && tope > 180) { tope *= 0.75; lento = 17; } // dibuja menos píxeles: forzar una gráfica floja acaba en que el navegador la corta

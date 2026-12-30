@@ -92,6 +92,7 @@
     const g = leer(); $('#guardada').hidden = !g; $('#inicio').dataset.nuevo = g || Guia.mio.sabe || Guia.mio.hechos.length >= Niveles.lista.length ? 'no' : 'si';
     if (g) $('#guardadaTexto').textContent = `${g.e.semana ? 'Semana ' + g.e.semana : 'Sin empezar'}. Juegas con ${g.asientos.map((t, a) => t === 'local' ? a ? limpiarNombre(g.nombre) : 'la Humanidad' : '').filter(Boolean).join(' y ')}. Si empiezas otra en este equipo, esta se pierde.`;
     $(g ? '#continuar' : $('#inicio').dataset.nuevo === 'si' ? '#aprender' : '#mesa .principal').focus({ preventScroll: true });
+    Version.mirar();
   }
   function aPartida() {
     $$('dialog[open]').forEach(d => d.close());
