@@ -85,7 +85,7 @@
     Red.cerrar(); papel = 'solo'; rival = null; Sonido.ambiente(false); nivel = 0; delete document.body.dataset.nivel; Guia.cerrar(); $('#aviso').className = '';
     guardado = false; e = previo = null; yo = -1; callar(); intro.cerrar(); elegir(-1);
     document.body.dataset.fase = 'inicio'; $('#partida').hidden = true; $('#inicio').hidden = false;
-    $('#muestra').append($('#virus')); globo.ventana($('#muestra')); globo.plano(false); globo.mostrar(Motor.nueva({ cepas: 1, semilla: 1 })); globo.girar(true);
+    $('#muestra').append($('#virus')); globo.ventana($('#orbe')); globo.plano(false); globo.mostrar(Motor.nueva({ cepas: 1, semilla: 1 })); globo.girar(true);
     creador.pintar(); ajustes();
     $('#vistaPlana').setAttribute('aria-pressed', false);
     $$('dialog[open]').forEach(d => d.close());

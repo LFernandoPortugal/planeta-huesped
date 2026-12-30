@@ -232,7 +232,7 @@ const Intro = ({ globo }) => {
     removeEventListener('keydown', alPulsar); removeEventListener('keyup', alSoltar); removeEventListener('blur', olvidar);
     const v = document.querySelector('#virus'); if (v && caja.contains(v)) casa.append(v);
     globo.seleccionar(-1); globo.acercar(0.1); globo.girar(false);
-    globo.ventana(document.querySelector(document.body.dataset.fase === 'partida' ? '#mundo' : '#muestra'));
+    globo.ventana(document.querySelector(document.body.dataset.fase === 'partida' ? '#mundo' : '#orbe'));
     caja.innerHTML = ''; datos = null;
   }
   return { jugar, cerrar };

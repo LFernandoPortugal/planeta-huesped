@@ -88,3 +88,12 @@
 /* Quien entra por primera vez ve una sola decisión: aprender o jugar. */
 #aprende { display: none; gap: 10px; justify-items: start; } #inicio[data-nuevo=si] #aprende { display: grid; } #yaSe { min-height: 48px; padding-inline: 20px; }
 #inicio[data-nuevo=si] :is(#mesa, #unir, .etiqueta) { display: none; }
+
+/* Virus y planeta, uno al lado del otro: cada uno se gira por su cuenta. El recorte redondo deja libre lo que queda fuera del virus. */
+#virus { cursor: grab; touch-action: none; pointer-events: auto; } #virus:active { cursor: grabbing; }
+.muestra { container-type: size; --pie: 92px; } #inicio[data-nuevo=si] .muestra { --pie: 0px; }
+.muestra #virus { width: min(50cqw, 100cqh - var(--pie)); left: 25%; top: calc(50% - var(--pie) / 2); bottom: auto; transform: translate(-50%, -50%); clip-path: circle(49%); }
+#orbe { position: absolute; right: 0; top: 0; bottom: var(--pie); width: 50%; pointer-events: none; }
+.muestra .etiqueta { left: 50%; right: auto; bottom: 8px; transform: translateX(-50%); width: min(440px, 100cqw - 20px); grid-template-columns: 1fr auto; align-items: center; padding: 8px 12px; } .muestra .etiqueta strong { font-size: 19px; }
+@media (max-width: 820px) { .muestra { height: 38vh; min-height: 270px; } .muestra #virus { touch-action: pan-y; } } /* aquí la página se desplaza: de lado gira, de arriba abajo baja */
+@media (max-height: 500px) and (min-width: 700px) { .muestra { height: auto; min-height: 330px; } }
